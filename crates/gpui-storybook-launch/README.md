@@ -9,11 +9,9 @@ GPUI Storybook MCP and startup capture without using the physical display.
 Requires Rust 1.100 or newer, Linux, Sway on `PATH`, and a working Wgpu adapter
 for the child GPUI application.
 
-The launcher supports inspection and interaction on the published Kit 0.9
-stack. Live Wayland window capture belongs to the `gpui-pre =0.3.14`
-[`wayland-render-image` branch][wayland-patches]; those fixed Git patches are
-incompatible with Kit 0.9. Use `gpui-storybook-test` for published headless
-captures on Linux.
+For live Wayland window capture on GPUI Kit 0.12, apply the GPUI Pre 0.3.15
+backend patches from the [`wayland-render-image` branch][wayland-patches].
+Use `gpui-storybook-test` for portable headless captures on Linux.
 
 ## Commands
 

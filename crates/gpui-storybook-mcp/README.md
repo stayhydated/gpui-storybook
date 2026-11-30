@@ -28,11 +28,9 @@ Gallery captures wait for the requested story canvas dimensions and exclude gall
 chrome from the PNG. Explicit paired dimensions override named viewports.
 
 Linux launch commands use `gpui-storybook-launch` and a private Sway session.
-The published Kit 0.9 stack supports Linux inspection and interaction, but not
-live Wayland window capture. That capture path belongs to the
-`gpui-pre =0.3.14` [`wayland-render-image` branch][wayland-patches], whose fixed
-Git patches are incompatible with Kit 0.9. Portable headless captures remain
-available on Linux through `gpui-storybook-test`.
+For live Wayland window capture on GPUI Kit 0.12, apply the GPUI Pre 0.3.15
+backend patches from the [`wayland-render-image` branch][wayland-patches].
+Use `gpui-storybook-test` for portable headless captures on Linux.
 macOS uses GPUI's native image renderer. Logs belong on standard error so the
 JSON Lines transport on standard input and output remains valid.
 
