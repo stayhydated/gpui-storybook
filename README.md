@@ -10,10 +10,8 @@ for developing, inspecting, and exercising GPUI components outside
 the rest of their application.
 
 Requires Rust 1.100 or newer across the workspace. Native applications use
-GPUI Kit 0.11.0; capture integrations target published `gpui-pre =0.3.14`. Live MCP
-sessions support Linux and macOS; the Sway launcher is Linux-only.
-Previous releases used older GPUI families: Storybook 0.8 used Kit 0.9 and
-Storybook 0.7 used Kit 0.8.
+GPUI Kit 0.12.0. Capture integrations target `gpui-pre =0.3.15`. Live MCP
+sessions support Linux and macOS, and the Sway launcher is Linux-only.
 
 ## Overview
 

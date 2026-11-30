@@ -9,15 +9,15 @@ gallery view attaches the automation controller installed by
 
 ## Pin the Wayland capture backends
 
-The [Wayland branch manifest][wayland-manifest] pins the three GPUI Pre 0.3.14
-backend packages to the same Zed fork revision for GPUI Kit 0.11. Copy its
+The [Wayland branch manifest][wayland-manifest] pins the three GPUI Pre 0.3.15
+backend packages to the same Zed fork revision for GPUI Kit 0.12. Copy its
 `[patch.crates-io]` entries into your application workspace root and commit the
 resolved `Cargo.lock`. Cargo does not inherit patches from dependencies. Keep
-the remaining GPUI packages on the published 0.3.14 snapshot.
+the remaining GPUI packages on the published 0.3.15 snapshot.
 
-On either Wayland branch, `just wayland-capture-test` verifies startup capture
-at desktop, tablet, mobile, and custom sizes through private Sway. Portable
-runner captures can instead use the published GPUI headless renderers.
+On the `wayland-render-image` branch, `just wayland-capture-test` verifies
+startup capture at desktop, tablet, mobile, and custom sizes through private
+Sway. For portable captures, use the published GPUI headless renderers.
 
 [wayland-manifest]: https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml
 
@@ -441,9 +441,8 @@ enumerate sections rendered inside a story, so inspect the `Substory` enum,
 
 ## Capture during startup
 
-On macOS, set a route and output path before launching an MCP-enabled binary.
-Linux startup PNG capture requires the pinned GPUI Kit 0.11 Wayland stack;
-with Kit 0.9, use the portable headless runner on Linux instead:
+Set a route and output path before launching an MCP-enabled binary. On macOS,
+run it through Cargo:
 
 ```bash
 WGPU_CAPTURE_ROUTE=my-app-storybook-ButtonStory \
@@ -453,9 +452,8 @@ cargo run -p my-app-storybook --features mcp
 
 Storybook opens the route, creates missing parent directories, writes the PNG,
 and exits after capture. Capture startup disables preference persistence and
-uses the deterministic light presentation. For the legacy Linux capture stack,
-wrap this command with `gpui-storybook-launch` as shown above. On macOS, use the
-direct Cargo command.
+uses the deterministic light presentation. On Linux, apply the Wayland
+backend patches and prefix the Cargo command with `gpui-storybook-launch --`.
 
 | Environment variable | Meaning |
 |---|---|

@@ -13,14 +13,13 @@ The `mcp` feature is unsupported on Windows and produces a compile-time error
 there. Set `GPUI_STORYBOOK_MCP_STDIO=1` to serve MCP over stdio. Route tracing
 and diagnostic logs to standard error.
 
-Live Wayland window capture on GPUI Kit 0.11 needs the three GPUI Pre
-0.3.14 backend patches from the
+Live Wayland window capture on GPUI Kit 0.12 uses three GPUI Pre 0.3.15
+backend patches from the
 [`wayland-render-image` branch manifest](https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml).
-Copy all three entries from `[patch.crates-io]` to the application's workspace
-root and commit its resolved `Cargo.lock`; Cargo patches are not inherited.
-Verify capture on that branch with `just wayland-capture-test`. The unpatched
-published Linux stack still supports portable headless rendering but not live
-Wayland window readback.
+Copy all three `[patch.crates-io]` entries into the application workspace root
+and commit its resolved `Cargo.lock`. Verify capture on that branch with
+`just wayland-capture-test`. Use the published GPUI headless renderer for
+portable captures.
 
 On Linux, install Sway plus `libgl1-mesa-dri` and `mesa-vulkan-drivers`, then
 install the reusable launcher and run stdio and startup-capture sessions
@@ -293,13 +292,12 @@ workflow. With the `performance` feature, require enough native GPUI profiler
 samples before enforcing draw or dirty-to-present p95 and maximum budgets.
 `PerformanceBudget` duration setters saturate at `u64::MAX` nanoseconds.
 
-In the pinned `gpui-pre` 0.3.11 stack, `current_headless_renderer` returns a
+In the pinned `gpui-pre` 0.3.15 stack, `current_headless_renderer` returns a
 Metal renderer on macOS and a Wgpu renderer on Linux, so runner captures run on
 both. Windows gets `Ok(None)`; its DirectX renderer reaches `render_to_image`
 only through a real window, outside the runner's headless context. Linux
-Wayland application captures require the Wayland branch's matching GPUI Pre 0.3.14
-Git-patched Wgpu window renderer and private Sway; those patches do not apply
-to Kit 0.9. The `mcp` feature supports Linux and macOS; the
+Wayland application captures use the pinned GPUI Pre 0.3.15 backends and
+private Sway. The `mcp` feature supports Linux and macOS. The
 `wayland-render-image` branch verifies application capture at desktop, tablet,
 mobile, and custom sizes.
 Treat renderer, fonts, assets, and CI hardware as part of the baseline or timing
