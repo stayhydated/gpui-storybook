@@ -13,9 +13,8 @@ You need:
 - embedded Fluent resources and a typed language enum;
 - compatible versions of GPUI Kit and the Fluent integration crates.
 
-This workspace targets Rust 1.100 and edition 2024. Use GPUI Kit 0.11.0,
-gpui-es-fluent 0.5, and the es-fluent 0.22 family together. Storybook 0.8
-used Kit 0.9 and Storybook 0.7 used Kit 0.8; do not mix GPUI type families.
+Use Storybook 0.10 with Rust 1.100, GPUI Kit 0.12, gpui-es-fluent 0.6,
+and the es-fluent 0.22 family.
 
 ## Add the Storybook package dependencies
 
