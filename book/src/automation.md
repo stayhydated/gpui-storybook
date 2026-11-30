@@ -7,34 +7,19 @@ is unsupported on Windows and produces a compile-time error there. The standard
 gallery view attaches the automation controller installed by
 `gpui_storybook::init`.
 
-## Legacy Wayland capture branch
+## Pin the Wayland capture backends
 
-Linux Wayland window capture uses the Zed fork's image readback support with
-`gpui-pre =0.3.7`. The
-[`wayland-render-image` branch](https://github.com/stayhydated/gpui-storybook/tree/wayland-render-image)
-pins and tests that older stack. The Kit 0.9 line uses published
-`gpui-pre =0.3.11`, whose Linux window backend does not implement image
-readback; the legacy patches below are incompatible with it. For an
-application deliberately using the legacy branch and its matching dependency
-stack, put its patches in the workspace root `Cargo.toml` and commit the
-resolved `Cargo.lock`:
-
-```toml
-[patch.crates-io]
-gpui-pre-linux = { git = "https://github.com/stayhydated/zed", rev = "d80c3ebacff25e1f8723dfc7da0720f2dab62ea7" }
-gpui-pre-platform = { git = "https://github.com/stayhydated/zed", rev = "d80c3ebacff25e1f8723dfc7da0720f2dab62ea7" }
-gpui-pre-wgpu = { git = "https://github.com/stayhydated/zed", rev = "d80c3ebacff25e1f8723dfc7da0720f2dab62ea7" }
-```
-
-Keep all three packages on the same revision. Cargo applies patches from the
-workspace root; adding Storybook as a dependency does not inherit its patches.
-The remaining GPUI packages must match the legacy branch's GPUI Kit snapshot.
+The [Wayland branch manifest][wayland-manifest] pins the three GPUI Pre 0.3.15
+backend packages to the same Zed fork revision for GPUI Kit 0.12. Copy its
+`[patch.crates-io]` entries into your application workspace root and commit the
+resolved `Cargo.lock`. Cargo does not inherit patches from dependencies. Keep
+the remaining GPUI packages on the published 0.3.15 snapshot.
 
 On the `wayland-render-image` branch, `just wayland-capture-test` verifies
 startup capture at desktop, tablet, mobile, and custom sizes through private
-Sway. Install the Linux runtime dependencies below before running that check.
-Portable runner captures work with the published GPUI packages on Linux without
-a compositor.
+Sway. For portable captures, use the published GPUI headless renderers.
+
+[wayland-manifest]: https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml
 
 ## Enable MCP support
 
@@ -456,9 +441,8 @@ enumerate sections rendered inside a story, so inspect the `Substory` enum,
 
 ## Capture during startup
 
-On macOS, set a route and output path before launching an MCP-enabled binary.
-Linux startup PNG capture requires the complete legacy Wayland branch stack;
-with Kit 0.9, use the portable headless runner on Linux instead:
+Set a route and output path before launching an MCP-enabled binary. On macOS,
+run it through Cargo:
 
 ```bash
 WGPU_CAPTURE_ROUTE=my-app-storybook-ButtonStory \
@@ -468,9 +452,8 @@ cargo run -p my-app-storybook --features mcp
 
 Storybook opens the route, creates missing parent directories, writes the PNG,
 and exits after capture. Capture startup disables preference persistence and
-uses the deterministic light presentation. For the legacy Linux capture stack,
-wrap this command with `gpui-storybook-launch` as shown above. On macOS, use the
-direct Cargo command.
+uses the deterministic light presentation. On Linux, apply the Wayland
+backend patches and prefix the Cargo command with `gpui-storybook-launch --`.
 
 | Environment variable | Meaning |
 |---|---|
