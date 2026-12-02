@@ -59,6 +59,12 @@ jobs:
       - name: Install Linux dependencies
         if: runner.os == 'Linux'
         uses: ./.github/actions/install-linux-deps
+        with:
+          fakeland: "true"
+
+      - name: Exercise the launcher under Fakeland
+        if: runner.os == 'Linux'
+        run: cargo test -p gpui-storybook-launch --test session --locked -- --ignored
 
       - name: Run Linux tests with every feature
         if: runner.os == 'Linux'

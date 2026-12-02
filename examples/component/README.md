@@ -35,6 +35,6 @@ cargo run -p gpui-storybook-example-component
 
 This opens the gallery with [`WelcomeCard`][example] and this package's other
 linked registrations.
-For MCP sessions, Linux uses `gpui-storybook-launch` and a private Sway compositor.
+For MCP sessions, Linux uses `gpui-storybook-launch` and a private Fakeland compositor.
 
 [example]: https://github.com/stayhydated/gpui-storybook/blob/master/examples/component/src/components/welcome_card.rs

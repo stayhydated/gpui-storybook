@@ -28,7 +28,8 @@ Live captures size the story canvas to a named viewport or explicit pixel
 dimensions and crop gallery chrome from the PNG.
 
 Portable headless captures work on Linux and macOS with the published GPUI
-stack. For live Wayland window capture, apply the GPUI Pre 0.3.15 backend
+stack. Linux MCP sessions use a private Fakeland display. For live Wayland
+window capture, apply the GPUI Pre 0.3.15 backend
 patches from the [`wayland-render-image` branch][wayland-patches]. Live macOS
 capture uses the native renderer.
 

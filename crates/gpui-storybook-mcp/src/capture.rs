@@ -37,7 +37,7 @@ pub struct CaptureLaunchEnv {
     pub env: BTreeMap<String, String>,
     /// Cargo arguments appended to the platform launch command.
     pub cargo_args: Vec<String>,
-    /// Platform launch command: the Sway wrapper on Linux or Cargo on macOS.
+    /// Platform launch command: the Fakeland wrapper on Linux or Cargo on macOS.
     pub command: Vec<String>,
 }
 

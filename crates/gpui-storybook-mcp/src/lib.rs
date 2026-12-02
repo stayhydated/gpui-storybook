@@ -1,7 +1,7 @@
 //! MCP tools over a host-owned [`AutomationBackend`] on Linux and macOS.
 //!
 //! This crate supports Linux and macOS. Windows and other targets produce a
-//! compile-time error. Linux launch commands use the headless Sway wrapper;
+//! compile-time error. Linux launch commands use the Fakeland launcher.
 //! macOS launch commands use Cargo directly and capture through GPUI's native
 //! image renderer.
 //!
@@ -27,7 +27,7 @@
 //! `Default Light`, and fallback-language overrides. Stdio-only launches use
 //! the same presentation with temporary storage, preventing automation from
 //! overwriting persistent interactive choices. On Linux, generated launch
-//! commands run the Wayland application through Sway's wlroots headless backend
+//! commands run the Wayland application on a private Fakeland display
 //! so GPUI receives compositor-driven frame callbacks without a physical display.
 //! MCP servers retain the shared automation backend for the complete live-host
 //! lifetime; completing an automation call never requests application

@@ -146,13 +146,13 @@ The runner owns its offscreen window and renderer inside a fresh
 or session runtime; a plain `cargo test` works with `DISPLAY` and
 `WAYLAND_DISPLAY` unset. Linux needs a working wgpu adapter: a hardware driver
 or a Mesa software Vulkan/GL driver such as `mesa-vulkan-drivers` and
-`libgl1-mesa-dri`. Sway and `gpui-storybook-launch` belong to the live
+`libgl1-mesa-dri`. Fakeland and `gpui-storybook-launch` belong to the live
 application and MCP path, which is separate from the runner.
 
 For Wayland application capture, apply the GPUI patches described in
 [Automation and capture](automation.md#pin-the-wayland-capture-backends).
 The `mcp` feature supports Linux and macOS. The `wayland-render-image` branch
-also verifies application capture through private Sway at desktop, tablet,
+also verifies application capture on a private Wayland display at desktop, tablet,
 mobile, and custom sizes. Visual baselines are renderer- and font-sensitive, so
 keep separate accepted images when CI spans platforms with materially different
 output.
