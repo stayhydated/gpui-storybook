@@ -21,8 +21,9 @@ and commit its resolved `Cargo.lock`. Verify capture on that branch with
 `just wayland-capture-test`. Use the published GPUI headless renderer for
 portable captures.
 
-On Linux, install Sway plus `libgl1-mesa-dri` and `mesa-vulkan-drivers`, then
-install the reusable launcher and run stdio and startup-capture sessions
+On Linux, install the [Fakeland CLI](https://github.com/zortax/fakeland) and
+Mesa's software drivers (`libgl1-mesa-dri` and `mesa-vulkan-drivers` on Debian
+or Ubuntu). Install the launcher and run stdio and startup-capture sessions
 through it:
 
 ```bash
@@ -31,11 +32,10 @@ GPUI_STORYBOOK_MCP_STDIO=1 \
 gpui-storybook-launch -- cargo run -p my-app-storybook --features mcp
 ```
 
-The launcher provides a compatibility seat, window management, bounded socket
-readiness, and frame callbacks while retaining GPUI's normal Wayland backend.
-It selects the headless backend and software Pixman renderer, inherits MCP
-stdio, and stops Sway when the child exits. Set `GPUI_STORYBOOK_SWAY` for a
-private Sway executable. The launch-env tool emits this launcher command on
+The launcher starts a private Fakeland display with floating windows and the
+Pixman renderer. It waits for readiness, preserves MCP stdio, and stops Fakeland
+when the child exits. Set `GPUI_STORYBOOK_FAKELAND` for a custom executable.
+The launch-env tool emits this launcher command on
 Linux. On macOS, it emits Cargo directly and GPUI's native image renderer owns
 capture.
 
@@ -252,7 +252,7 @@ uses the same presentation with temporary storage.
 `storybook_capture_launch_env` returns an `env` map and a `command` array. Merge
 every `env` entry into the child process environment before executing
 `command`. On Linux, the command invokes the installed launcher, which creates
-a private Wayland runtime, waits for headless Sway, and then runs Cargo. On
+a private Wayland runtime, waits for Fakeland, and then runs Cargo. On
 macOS, it invokes Cargo directly. It does not inline the capture or MCP
 variables.
 
@@ -297,7 +297,7 @@ Metal renderer on macOS and a Wgpu renderer on Linux, so runner captures run on
 both. Windows gets `Ok(None)`; its DirectX renderer reaches `render_to_image`
 only through a real window, outside the runner's headless context. Linux
 Wayland application captures use the pinned GPUI Pre 0.3.15 backends and
-private Sway. The `mcp` feature supports Linux and macOS. The
+a private Fakeland display. The `mcp` feature supports Linux and macOS. The
 `wayland-render-image` branch verifies application capture at desktop, tablet,
 mobile, and custom sizes.
 Treat renderer, fonts, assets, and CI hardware as part of the baseline or timing

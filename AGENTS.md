@@ -17,7 +17,7 @@ in `rust-toolchain.toml` for local validation.
 | `crates/gpui-storybook-macros` | Public macro syntax and generated registrations, controls, and substory keys |
 | `crates/gpui-storybook-toml` | Public configuration schema, loading, and filters |
 | `crates/gpui-storybook-mcp` | Linux/macOS MCP tools, stdio serving, and capture launch helpers |
-| `crates/gpui-storybook-launch` | Standalone Linux command that owns the headless Sway lifecycle |
+| `crates/gpui-storybook-launch` | Standalone Linux command that owns the headless Fakeland lifecycle |
 | `crates/gpui-storybook-test` | Public test integration: fresh story contexts, captures, matrices, baselines, and frame budgets |
 | `crates/gpui-storybook-preferences` | Internal typed persistence, system detection, and preference resolution |
 | `examples/story`, `examples/component` | Executable application examples and registration fixtures |
@@ -81,9 +81,9 @@ outputs are not independent editing surfaces.
 The `master` branch uses published GPUI packages. Keep the Zed fork patches
 and Wayland startup-capture regression on `wayland-render-image`. On that
 branch, `just wayland-capture-test` captures the button story at desktop,
-tablet, mobile, and custom sizes in private Sway, decodes the PNGs, and verifies
-dimensions, rendered content, and exclusion of workbench controls. It requires
-Sway and a working Wgpu adapter.
+tablet, mobile, and custom sizes on a private Wayland display. It decodes the
+PNGs and verifies dimensions, rendered content, and exclusion of workbench
+controls. It requires Fakeland and a working Wgpu adapter.
 
 The `wayland-render-image` branch's root `[patch.crates-io]` pins
 `gpui-pre-linux`, `gpui-pre-wgpu`, and `gpui-pre-platform` to one Zed fork

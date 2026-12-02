@@ -60,7 +60,11 @@ jobs:
         if: runner.os == 'Linux'
         uses: ./.github/actions/install-linux-deps
         with:
-          sway: "true"
+          fakeland: "true"
+
+      - name: Exercise the launcher under Fakeland
+        if: runner.os == 'Linux'
+        run: cargo test -p gpui-storybook-launch --test session --locked -- --ignored
 
       - name: Verify startup capture under private Wayland
         if: runner.os == 'Linux'

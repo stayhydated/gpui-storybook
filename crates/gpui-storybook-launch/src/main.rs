@@ -1,9 +1,13 @@
-use gpui_storybook_launch::{LaunchCommand, LaunchOptions, SWAY_ENV_VAR};
+use gpui_storybook_launch::{FAKELAND_ENV_VAR, LaunchCommand, LaunchOptions};
 use std::{ffi::OsString, process::ExitCode};
 
 fn main() -> ExitCode {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
-    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+    if args
+        .iter()
+        .take_while(|arg| *arg != "--")
+        .any(|arg| arg == "--help" || arg == "-h")
+    {
         print_usage();
         return ExitCode::SUCCESS;
     }
@@ -23,18 +27,18 @@ fn parse_args(
 ) -> std::io::Result<(LaunchCommand, LaunchOptions)> {
     let mut args = args.into_iter();
     let mut options = LaunchOptions::default();
-    let mut command = Vec::new();
+
     while let Some(arg) = args.next() {
-        if !command.is_empty() {
-            command.push(arg);
-        } else if arg == "--" {
-            command.extend(args);
-            break;
-        } else if arg == "--sway" {
-            options.sway = Some(
-                args.next()
-                    .ok_or_else(|| std::io::Error::other("--sway requires an executable path"))?,
-            );
+        if arg == "--" {
+            let program = args
+                .next()
+                .ok_or_else(|| std::io::Error::other("missing child command after `--`"))?;
+            return Ok((LaunchCommand::new(program, args), options));
+        } else if arg == "--fakeland" {
+            options.fakeland =
+                Some(args.next().ok_or_else(|| {
+                    std::io::Error::other("--fakeland requires an executable path")
+                })?);
         } else {
             return Err(std::io::Error::other(format!(
                 "unexpected launcher argument `{}`; put the child command after `--`",
@@ -42,16 +46,12 @@ fn parse_args(
             )));
         }
     }
-    let mut command = command.into_iter();
-    let program = command
-        .next()
-        .ok_or_else(|| std::io::Error::other("missing child command after `--`"))?;
-    Ok((LaunchCommand::new(program, command), options))
+    Err(std::io::Error::other("missing child command after `--`"))
 }
 
 fn print_usage() {
     println!(
-        "Run a command in a private headless Sway session.\n\nUsage: gpui-storybook-launch [--sway PATH] -- COMMAND [ARGS...]\n\nEnvironment:\n  {SWAY_ENV_VAR}  Override the Sway executable"
+        "Run a command in a private headless Fakeland session.\n\nUsage: gpui-storybook-launch [--fakeland PATH] -- COMMAND [ARGS...]\n\nEnvironment:\n  {FAKELAND_ENV_VAR}  Override the Fakeland executable"
     );
 }
 
@@ -62,8 +62,8 @@ mod tests {
     #[test]
     fn parser_keeps_child_arguments_after_separator() {
         let (command, options) = parse_args([
-            OsString::from("--sway"),
-            OsString::from("/tmp/sway"),
+            OsString::from("--fakeland"),
+            OsString::from("/tmp/fakeland"),
             OsString::from("--"),
             OsString::from("cargo"),
             OsString::from("run"),
@@ -74,8 +74,8 @@ mod tests {
         assert_eq!(command.program(), "cargo");
         assert_eq!(command.args(), ["run", "--features", "mcp"]);
         assert_eq!(
-            options.sway.as_deref(),
-            Some(OsString::from("/tmp/sway").as_os_str())
+            options.fakeland.as_deref(),
+            Some(OsString::from("/tmp/fakeland").as_os_str())
         );
     }
 }

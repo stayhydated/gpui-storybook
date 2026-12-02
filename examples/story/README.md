@@ -36,13 +36,13 @@ cargo run -p gpui-storybook-example-story
 
 This opens the gallery with [`HelloWorld`][example] and this package's other
 linked registrations.
-For MCP sessions, Linux uses `gpui-storybook-launch` and a private Sway compositor.
+For MCP sessions, Linux uses `gpui-storybook-launch` and a private Fakeland compositor.
 
 [example]: https://github.com/stayhydated/gpui-storybook/blob/master/examples/story/src/stories/hello.rs
 
 ## Wayland startup capture
 
-On Linux with Sway and Vulkan software rendering available, run
+On Linux with Fakeland and Vulkan software rendering available, run
 `just wayland-capture-test`. The isolated compositor test captures the story at
 four window sizes and checks that the PNG contains story content rather than
 workbench controls. This branch pins the matching GPUI Pre Wayland backends.

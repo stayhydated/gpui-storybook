@@ -16,8 +16,8 @@ resolved `Cargo.lock`. Cargo does not inherit patches from dependencies. Keep
 the remaining GPUI packages on the published 0.3.15 snapshot.
 
 On the `wayland-render-image` branch, `just wayland-capture-test` verifies
-startup capture at desktop, tablet, mobile, and custom sizes through private
-Sway. For portable captures, use the published GPUI headless renderers.
+startup capture at desktop, tablet, mobile, and custom sizes on a private
+Wayland display. For portable captures, use the published GPUI headless renderers.
 
 [wayland-manifest]: https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml
 
@@ -38,11 +38,15 @@ cargo run -p my-app-storybook --features mcp
 ```
 
 On macOS, this direct Cargo command uses GPUI's native image renderer. On Linux,
-install Sway and Mesa's software graphics drivers. For Debian or Ubuntu:
+build the [Fakeland CLI](https://github.com/zortax/fakeland) and install Mesa's
+software graphics drivers. On Debian or Ubuntu, run:
 
 ```bash
 sudo apt-get install --no-install-recommends \
-  libgl1-mesa-dri mesa-vulkan-drivers sway
+  build-essential pkg-config libdrm-dev libgbm-dev libpixman-1-dev \
+  libwayland-dev libxkbcommon-dev libegl-dev libgl1-mesa-dri mesa-vulkan-drivers
+cargo install --locked --git https://github.com/zortax/fakeland \
+  --rev e374fc0ad1190f081cddf498bbe8fe96fdb94902 fakeland-cli
 ```
 
 Install the reusable launcher, then run MCP sessions through its private
@@ -55,10 +59,10 @@ gpui-storybook-launch -- cargo run -p my-app-storybook --features mcp
 ```
 
 This uses the normal Wayland-backed GPUI application. The launcher creates a
-private `XDG_RUNTIME_DIR`, starts Sway with wlroots' headless backend and the
-Pixman software renderer, waits for `WAYLAND_DISPLAY`, inherits MCP stdio, and
-stops Sway after the child exits. Set `GPUI_STORYBOOK_SWAY=/path/to/sway` for a
-private package extraction.
+private `XDG_RUNTIME_DIR` and starts Fakeland with a 1920×1200 output and the
+Pixman software renderer. Once Fakeland is ready, the child inherits MCP stdio
+and connects to the private display. The launcher stops Fakeland when the child
+exits. Set `GPUI_STORYBOOK_FAKELAND=/path/to/fakeland` to select an executable.
 
 On macOS, omit `gpui-storybook-launch` from the commands below. The application
 runs through Cargo directly.
@@ -130,7 +134,7 @@ JSON object per line in this order:
 
 Read the matching response ID before closing standard input. Use each entry's
 advertised `inputSchema` when constructing later calls. Closing standard input
-terminates the GPUI application; the launcher then stops Sway.
+terminates the GPUI application and the launcher stops Fakeland.
 The first tool call waits up to 30 seconds for the standard gallery to
 publish its story catalog and attach the live automation host, so clients do
 not need a startup polling loop.
@@ -469,7 +473,7 @@ Set width and height together, and make both values greater than zero.
 Merge every `env` entry into the child process environment before executing
 `command`. On Linux, the command invokes the installed
 `gpui-storybook-launch`, which creates the private Wayland runtime, waits for
-headless Sway, and then runs Cargo. On macOS, it invokes Cargo directly. It does
+Fakeland, and then runs Cargo. On macOS, it invokes Cargo directly. It does
 not inline the capture or MCP variables.
 
 ## Capture a live session

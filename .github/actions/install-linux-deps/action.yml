@@ -37,8 +37,8 @@ inputs:
     description: Install pkg-config
     required: false
     default: "true"
-  sway:
-    description: Install Sway for headless Wayland application automation
+  fakeland:
+    description: Install Fakeland and wayland-info for headless Wayland tests
     required: false
     default: "false"
 
@@ -63,4 +63,11 @@ runs:
         ${{ fromJSON(inputs.pkg_config) && 'pkg-config' || '' }}
         libgl1-mesa-dri
         mesa-vulkan-drivers
-        ${{ fromJSON(inputs.sway) && 'sway' || '' }}
+        ${{ fromJSON(inputs.fakeland) && 'libdrm-dev libgbm-dev libpixman-1-dev libegl-dev wayland-utils' || '' }}
+
+    - name: Install Fakeland
+      if: runner.os == 'Linux' && fromJSON(inputs.fakeland)
+      shell: bash
+      run: >-
+        cargo install --locked --git https://github.com/zortax/fakeland
+        --rev e374fc0ad1190f081cddf498bbe8fe96fdb94902 fakeland-cli

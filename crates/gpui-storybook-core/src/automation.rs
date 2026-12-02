@@ -18,8 +18,8 @@
 //! and must not be retried automatically.
 //!
 //! This controller uses the application's normal platform window. On Linux,
-//! the MCP integration provides a Wayland compositor with Sway's wlroots
-//! headless backend. macOS capture uses GPUI's native image renderer directly.
+//! the MCP launcher provides a private Fakeland display. macOS capture uses GPUI's
+//! native image renderer directly.
 
 #[cfg(feature = "capture")]
 use crate::capture_output::CaptureOutputStore;

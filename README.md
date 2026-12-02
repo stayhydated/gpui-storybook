@@ -11,7 +11,7 @@ the rest of their application.
 
 Requires Rust 1.100 or newer across the workspace. Native applications use
 GPUI Kit 0.12.0. Capture integrations target `gpui-pre =0.3.15`. Live MCP
-sessions support Linux and macOS, and the Sway launcher is Linux-only.
+sessions support Linux and macOS, and the Fakeland launcher is Linux-only.
 
 ## Overview
 
@@ -45,7 +45,7 @@ serve custom hosts and tooling.
 | [`gpui-storybook-core`][gpui-storybook-core-readme] | Lower-level gallery, workbench, preference UI, and automation runtime. |
 | [`gpui-storybook-example-component`][gpui-storybook-example-component-readme] | Executable `ComponentStory` examples; not published. |
 | [`gpui-storybook-example-story`][gpui-storybook-example-story-readme] | Executable stateful `#[story]` examples and portable capture fixture; not published. |
-| [`gpui-storybook-launch`][gpui-storybook-launch-readme] | Linux command that owns the private Sway lifecycle for automation. |
+| [`gpui-storybook-launch`][gpui-storybook-launch-readme] | Linux command that owns the private Fakeland lifecycle for automation. |
 | [`gpui-storybook-macros`][gpui-storybook-macros-readme] | Registration and control macro implementation, normally used through the facade. |
 | [`gpui-storybook-mcp`][gpui-storybook-mcp-readme] | Typed live automation and story-region capture, normally enabled through the facade. |
 | [`gpui-storybook-preferences`][gpui-storybook-preferences-readme] | Internal persistence and resolution engine; applications configure it through the facade. |

@@ -19,7 +19,7 @@ preferences.
 
 The `mcp` feature supports Linux and macOS and produces a compile-time error on
 Windows. Run Linux MCP and startup-capture sessions through
-`gpui-storybook-launch`, which owns Sway's wlroots headless lifecycle. This
+`gpui-storybook-launch`, which starts a private Fakeland display. This
 preserves the normal Wayland-backed application path while providing an
 in-memory compositor. On macOS, launch Cargo directly and use GPUI's native
 image renderer; see the automation reference for both platform commands.

@@ -6,7 +6,7 @@
 use gpui_storybook_launch::{LaunchCommand, LaunchOptions};
 
 #[test]
-#[ignore = "requires Sway and a working Wgpu adapter"]
+#[ignore = "requires Fakeland and a working Wgpu adapter"]
 fn startup_capture_renders_a_story_under_wayland() {
     let directory = tempfile::tempdir().expect("create capture output directory");
     for (width, height) in [(390, 844), (768, 1024), (1440, 900), (801, 601)] {
@@ -30,7 +30,7 @@ fn startup_capture_renders_a_story_under_wayland() {
             ],
         );
         let status = gpui_storybook_launch::run(&command, &LaunchOptions::default())
-            .expect("launch Storybook under private Sway");
+            .expect("launch Storybook under private Fakeland");
         assert!(
             status.success(),
             "startup capture at {width}x{height} failed: {status}"
