@@ -37,6 +37,7 @@ pub struct Gallery {
     stories: Vec<Entity<StoryContainer>>,
     active_index: Option<usize>,
     activated_story: Option<Entity<StoryContainer>>,
+    collapsed_sections: BTreeSet<(Option<SharedString>, SharedString)>,
     left_sidebar_visible: bool,
     right_sidebar_visible: bool,
     left_sidebar_width: Pixels,
@@ -182,6 +183,7 @@ impl Gallery {
             } else {
                 Some(0)
             },
+            collapsed_sections: BTreeSet::new(),
             left_sidebar_visible: true,
             right_sidebar_visible: true,
             left_sidebar_width: DEFAULT_LEFT_SIDEBAR_WIDTH,

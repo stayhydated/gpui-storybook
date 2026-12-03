@@ -172,6 +172,72 @@ fn story(
     })
 }
 
+#[test]
+fn filtering_does_not_transfer_disclosure_to_another_section() {
+    use gpui_kit::test::{TestQueryExt as _, TestWindowExt as _};
+
+    let mut app = TestAppContext::single();
+    app.update(gpui_kit::init);
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let stories = [
+            ("Accounts", "Account form"),
+            ("Permissions", "Permission editor"),
+        ]
+        .map(|(section, title)| {
+            let panel = story(title, title, title, window, cx);
+            panel.update(cx, |panel, _| {
+                panel.group = Some("Forms".into());
+                panel.section = Some(section.into());
+            });
+            panel
+        });
+        Gallery::new(stories.into(), None, None, window, cx)
+    });
+    let draw = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        cx.update(|window, cx| window.render_frame(cx));
+    };
+    let expanded = |label: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.find_by_label(label).expanded())
+    };
+    let search = |query: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            gallery
+                .read(cx)
+                .search_input
+                .clone()
+                .update(cx, |input, cx| {
+                    input.set_value(query, window, cx);
+                })
+        });
+        draw(cx);
+    };
+
+    draw(cx);
+    assert_eq!(expanded("Accounts", cx), Some(true));
+    let header = cx.update(|window, _| window.find_by_label("Accounts").bounds().center());
+    cx.simulate_click(header, Modifiers::none());
+    draw(cx);
+    assert_eq!(expanded("Accounts", cx), Some(false));
+    assert_eq!(expanded("Permissions", cx), Some(true));
+
+    search("Permission editor", cx);
+    assert_eq!(expanded("Permissions", cx), Some(true));
+    assert!(cx.update(|window, _| window.try_find_by_label("Permission editor").is_some()));
+
+    let header = cx.update(|window, _| window.find_by_label("Permissions").bounds().center());
+    cx.simulate_click(header, Modifiers::none());
+    draw(cx);
+    assert_eq!(expanded("Permissions", cx), Some(false));
+    cx.simulate_click(header, Modifiers::none());
+    draw(cx);
+    assert_eq!(expanded("Permissions", cx), Some(true));
+
+    search("", cx);
+    assert_eq!(expanded("Accounts", cx), Some(false));
+    assert_eq!(expanded("Permissions", cx), Some(true));
+}
+
 #[gpui_kit::test]
 fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
     gpui_kit::init(cx);

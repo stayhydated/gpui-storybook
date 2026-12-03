@@ -86,7 +86,9 @@ field is a compile error.
 
 Both registration styles accept string sections or enum variants. Use a
 `#[repr(usize)]` enum when stable section ordering matters; string sections
-sort alphabetically.
+sort alphabetically. Configure the owning crate’s group and give its nested
+sections distinct names. The sidebar lets users click a section heading or
+its chevron to toggle its stories.
 
 Registrations with the same visible title, group, and section become concrete
 variants behind one navigation entry. Give each a concise description so the

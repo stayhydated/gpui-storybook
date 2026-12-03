@@ -31,7 +31,9 @@ allow = []
 ```
 
 Entries are trimmed before group comparison. Use nonempty group names so a
-crate has a usable navigation and filtering identity.
+crate has a usable navigation and filtering identity. Within a group, register
+stories with a distinct section name to give them a collapsible heading.
+Click the heading or its chevron to toggle the section.
 
 `disable_story` compares exact registered type names. Use `ButtonStory` for
 an explicit story and `WelcomeCard` for a component story. Do not use the
