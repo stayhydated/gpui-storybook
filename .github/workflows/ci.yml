@@ -25,7 +25,7 @@ jobs:
       - name: Install Linux dependencies
         uses: ./.github/actions/install-linux-deps
       - name: Check FTL files
-        uses: stayhydated/es-fluent/crates/es-fluent-cli@ffb90f5e25c54747d8fdbd7bb48cf5cfcb95509b
+        uses: stayhydated/es-fluent/crates/es-fluent-cli@b621ed91beae9f51da60495c4388e8cd612f54bd
         with:
           path: .
           all_locales: true
@@ -174,7 +174,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.100.0
-      - uses: cargo-bins/cargo-binstall@v1.28.0
+      - uses: cargo-bins/cargo-binstall@v1.29.0
         with:
           version: "1.28.0"
       - name: Install cargo-machete
@@ -202,7 +202,7 @@ jobs:
       - name: Install Linux dependencies
         uses: ./.github/actions/install-linux-deps
 
-      - uses: cargo-bins/cargo-binstall@v1.28.0
+      - uses: cargo-bins/cargo-binstall@v1.29.0
         with:
           version: "1.28.0"
 
@@ -238,7 +238,7 @@ jobs:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@1.100.0
       - name: Install Taplo and ShellCheck
-        uses: taiki-e/install-action@v2.90.8
+        uses: taiki-e/install-action@v2.90.11
         with:
           tool: "taplo@0.10.0,shellcheck@0.11.0"
           checksum: true
@@ -246,7 +246,7 @@ jobs:
       - name: Check TOML formatting
         run: taplo fmt --check
       - name: Check Markdown
-        uses: rvben/rumdl@v0.3.5
+        uses: rvben/rumdl@v0.3.10
         with:
           version: "0.3.5"
           command: check
@@ -258,7 +258,7 @@ jobs:
         uses: crate-ci/typos@v1.52.2
         with:
           write_changes: false
-      - uses: cargo-bins/cargo-binstall@v1.28.0
+      - uses: cargo-bins/cargo-binstall@v1.29.0
         with:
           version: "1.28.0"
       - name: Install derive sorter
@@ -279,7 +279,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check dependency advisories and sources
-        uses: EmbarkStudios/cargo-deny-action@v2.1.3 # cargo-deny 0.22.0
+        uses: EmbarkStudios/cargo-deny-action@v2.1.5 # cargo-deny 0.22.0
         with:
           rust-version: "1.100.0"
           arguments: "--workspace --all-features --locked"
@@ -326,7 +326,7 @@ jobs:
         run: |
           rustup toolchain install nightly --profile minimal
           rustup target add wasm32-unknown-unknown --toolchain nightly
-      - uses: cargo-bins/cargo-binstall@v1.28.0
+      - uses: cargo-bins/cargo-binstall@v1.29.0
         with:
           version: "1.28.0"
       - name: Install publication tools
