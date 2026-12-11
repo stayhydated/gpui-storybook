@@ -290,6 +290,51 @@ fn control_preflight_rejects_wrong_shapes_and_nonfinite_numbers() {
 }
 
 #[test]
+fn color_preflight_rejects_nonfinite_channels_before_they_serialize_as_null() {
+    let color = ControlColor {
+        h: 0.5,
+        s: 0.6,
+        l: 0.4,
+        a: 1.0,
+    };
+    let spec = ControlSpec {
+        key: "tint".into(),
+        label: "Tint".into(),
+        kind: ControlKind::ColorPicker,
+        default: ControlValue::Color(color),
+        bounds: ControlBounds::default(),
+        ..range_spec()
+    };
+    assert_eq!(validate_control_value(&spec, &spec.default), Ok(()));
+    for invalid in [
+        ControlColor {
+            h: f32::NAN,
+            ..color
+        },
+        ControlColor {
+            s: f32::INFINITY,
+            ..color
+        },
+        ControlColor {
+            l: f32::NEG_INFINITY,
+            ..color
+        },
+        ControlColor {
+            a: f32::NAN,
+            ..color
+        },
+    ] {
+        let value = ControlValue::Color(invalid);
+        let serialized = serde_json::to_value(&value).unwrap();
+        assert!(serde_json::from_value::<ControlValue>(serialized).is_err());
+        assert!(matches!(
+            validate_control_value(&spec, &value),
+            Err(ControlError::InvalidValue { key, .. }) if key == "tint"
+        ));
+    }
+}
+
+#[test]
 fn range_validation_reports_typed_violation() {
     assert_eq!(
         validate_control_value(&range_spec(), &ControlValue::Float(64.0)),

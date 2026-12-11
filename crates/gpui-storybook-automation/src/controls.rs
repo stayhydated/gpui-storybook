@@ -156,6 +156,17 @@ pub fn validate_control_value(
             actual: "nonfinite number",
         });
     }
+    if let ControlValue::Color(color) = value
+        && ![color.h, color.s, color.l, color.a]
+            .into_iter()
+            .all(f32::is_finite)
+    {
+        return Err(ControlError::InvalidValue {
+            key: spec.key.clone(),
+            expected: "finite color channels",
+            actual: "nonfinite color channel",
+        });
+    }
     if !spec.options.is_empty() {
         let choice = match value {
             ControlValue::Choice(choice) => choice,
