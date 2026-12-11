@@ -227,7 +227,18 @@ macro_rules! impl_float_control_field {
                     value: ControlValue,
                 ) -> Result<Self, ControlError> {
                     match value {
-                        ControlValue::Float(value) if value.is_finite() => Ok(value as $type),
+                        ControlValue::Float(value) if value.is_finite() => {
+                            let converted = value as $type;
+                            if !converted.is_finite() {
+                                return Err(ControlError::RangeViolation {
+                                    key: key.to_owned(),
+                                    value,
+                                    min: Some(<$type>::MIN as f64),
+                                    max: Some(<$type>::MAX as f64),
+                                });
+                            }
+                            Ok(converted)
+                        },
                         ControlValue::Integer(value) => Ok(value as $type),
                         value => Err(invalid_field_value(key, "finite number", &value)),
                     }
@@ -329,10 +340,35 @@ where
 mod tests {
     use super::{
         ControlBounds, ControlError, ControlKind, ControlSpec, ControlTarget, ControlValue,
-        EntityControlTarget, StoryControls,
+        ControlValueField as _, EntityControlTarget, StoryControls,
     };
     use gpui_kit::{App, AppContext as _};
     use std::rc::Rc;
+
+    #[test]
+    fn float_controls_check_the_destination_precision() {
+        for limit in [f32::MIN, f32::MAX] {
+            let value = f64::from(limit);
+            assert_eq!(
+                f32::from_control_value("size", ControlValue::Float(value)),
+                Ok(limit)
+            );
+            let overflow = value * 2.0;
+            assert_eq!(
+                f32::from_control_value("size", ControlValue::Float(overflow)),
+                Err(ControlError::RangeViolation {
+                    key: "size".to_owned(),
+                    value: overflow,
+                    min: Some(f64::from(f32::MIN)),
+                    max: Some(f64::from(f32::MAX)),
+                })
+            );
+            assert_eq!(
+                f64::from_control_value("size", ControlValue::Float(overflow)),
+                Ok(overflow)
+            );
+        }
+    }
 
     struct ControlledStory {
         enabled: bool,
