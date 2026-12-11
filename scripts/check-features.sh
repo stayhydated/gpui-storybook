@@ -26,6 +26,7 @@ case "$selection" in
   *) printf 'Unknown feature selection: %s\n' "$selection" >&2; exit 2 ;;
 esac
 
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 repo_dir=$(pwd)
 consumer=$(mktemp -d)
 trap 'rm -rf "$consumer"' EXIT
@@ -47,6 +48,8 @@ printf '%s\n' "$api" > "$consumer/src/lib.rs"
 # Seed resolution with the workspace lock, then admit the new consumer root.
 # No workspace members or dev-dependencies can enable facade features here.
 cp Cargo.lock "$consumer/Cargo.lock"
-cargo metadata --manifest-path "$consumer/Cargo.toml" --format-version 1 > /dev/null
+# Avoid downloading dependencies for unrelated platforms just to seed the lock.
+cargo metadata --manifest-path "$consumer/Cargo.toml" --format-version 1 \
+  --filter-platform "$(rustc --print host-tuple)" > /dev/null
 cargo check --manifest-path "$consumer/Cargo.toml" --lib --locked \
   --target-dir "$repo_dir/target/feature-consumers"
