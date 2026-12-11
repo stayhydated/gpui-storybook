@@ -140,3 +140,45 @@ fn external_story_recreation_rebinds_control_editor_subscriptions(cx: &mut TestA
         ]
     );
 }
+
+#[gpui_kit::test]
+fn checkbox_reports_rejected_edits_and_clears_the_error_on_success(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let (fixture, cx) = cx.add_window_view(RecreatedControlWorkbenchFixture::new);
+    let (target, workbench) = fixture.read_with(cx, |fixture, cx| {
+        (
+            fixture.story.read(cx).control_target().unwrap(),
+            fixture.workbench.clone(),
+        )
+    });
+    let click_checkbox = |cx: &mut VisualTestContext| {
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        let row = cx
+            .debug_bounds("workbench-control-row-enabled")
+            .expect("checkbox row");
+        // The checkbox sits below the label, just above the row's bottom padding.
+        cx.simulate_click(
+            row.bottom_left() + point(px(8.), px(-20.)),
+            gpui_kit::Modifiers::none(),
+        );
+        cx.run_until_parked();
+    };
+
+    click_checkbox(cx);
+    workbench.read_with(cx, |panel, cx| {
+        assert_eq!(
+            target.value("enabled", cx),
+            Ok(ControlValue::Boolean(false))
+        );
+        assert_eq!(
+            panel.last_error.as_deref(),
+            Some("story control `enabled` expected multiple items, received one item")
+        );
+    });
+    cx.update(|_, cx| target.set("count", ControlValue::Integer(2), cx).unwrap());
+    click_checkbox(cx);
+    workbench.read_with(cx, |panel, cx| {
+        assert_eq!(target.value("enabled", cx), Ok(ControlValue::Boolean(true)));
+        assert_eq!(panel.last_error, None);
+    });
+}
