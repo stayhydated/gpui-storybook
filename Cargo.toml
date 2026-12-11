@@ -22,7 +22,6 @@ resolver = "3"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 publish = true
-readme = "README.md"
 repository = "https://github.com/stayhydated/gpui-storybook"
 rust-version = "1.100"
 version = "0.10.0"
@@ -50,7 +49,6 @@ gpui-storybook = { path = "crates/gpui-storybook", version = "0.10.0" }
 gpui-storybook-automation = { path = "crates/gpui-storybook-automation", version = "0.10.0" }
 gpui-storybook-automation-gpui = { path = "crates/gpui-storybook-automation-gpui", version = "0.10.0" }
 gpui-storybook-core = { path = "crates/gpui-storybook-core", version = "0.10.0" }
-gpui-storybook-launch = { path = "crates/gpui-storybook-launch", version = "0.10.0" }
 gpui-storybook-macros = { path = "crates/gpui-storybook-macros", version = "0.10.0" }
 gpui-storybook-mcp = { path = "crates/gpui-storybook-mcp", version = "0.10.0" }
 gpui-storybook-preferences = { path = "crates/gpui-storybook-preferences", version = "0.10.0" }
@@ -68,7 +66,6 @@ image = { default-features = false, features = [ "png" ], version = "0.25.10" }
 insta = "1.49.0"
 inventory = "0.3.25"
 iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.2.0" }
-itertools = "0.15.0"
 koruma = "0.14.0"
 libc = "0.2.191"
 prettyplease = "0.3.0"
@@ -96,11 +93,9 @@ toml = "1.2.3"
 tracing = "0.1.44"
 tracing-subscriber = "0.3.23"
 unic-langid = "0.9.6"
-unicode-segmentation = "1.13.3"
 url = "2.5.9"
 wasm-bindgen = "0.2.130"
 web = { path = "web" }
-web-sys = { features = [ "Location", "Window" ], version = "0.3.107" }
 
 [workspace.lints.rust]
 future_incompatible = "deny"
