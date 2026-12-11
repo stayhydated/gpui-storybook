@@ -68,9 +68,31 @@ fn story_captures_rustdocs_and_static_control_metadata() {
     assert!(expanded.contains("StaticControlKind::Checkbox"));
     assert!(expanded.contains("StaticControlKind::Range"));
     assert!(expanded.contains("StaticControlKind::Select"));
-    assert!(expanded.contains("Some(- 1f64)"));
-    assert!(expanded.contains("Some(32f64)"));
-    assert!(expanded.contains("Some(0.5f64)"));
+    assert!(expanded.contains("Some((- 1.0) as f64)"));
+    assert!(expanded.contains("Some((32.0) as f64)"));
+    assert!(expanded.contains("Some((0.5) as f64)"));
+}
+
+#[test]
+fn static_bounds_use_the_runtime_cast_for_typed_literals_only() {
+    let input = quote! {
+        pub struct OpacityStory {
+            #[storybook(control(min = -0.1f32, max = 0.8f32, step = self.increment))]
+            opacity: f32,
+            increment: f32,
+        }
+    };
+    let catalog = story_impl(TokenStream2::new(), input.clone()).to_string();
+    let runtime = story_controls_derive_impl(input).to_string();
+    for bound in [
+        quote! { Some((-0.1f32) as f64) },
+        quote! { Some((0.8f32) as f64) },
+    ] {
+        assert!(runtime.contains(&bound.to_string()), "{runtime}");
+        assert!(catalog.contains(&bound.to_string()), "{catalog}");
+    }
+    assert!(catalog.contains("step : None"));
+    assert!(runtime.contains("self . increment"));
 }
 
 #[test]
