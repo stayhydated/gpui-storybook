@@ -9,12 +9,23 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::{collections::BTreeMap, path::PathBuf};
 
-fn case_id<'a>(components: impl IntoIterator<Item = &'a str>) -> String {
-    components
-        .into_iter()
-        .map(crate::encode_id_fragment)
-        .collect::<Vec<_>>()
-        .join("/")
+fn case_id<'a>(
+    story: &str,
+    route: &RouteCase,
+    components: impl IntoIterator<Item = &'a str>,
+) -> String {
+    // Keep the existing root ID. Escape the first letter only for the namesake
+    // substory. A literal percent in a key is always encoded as %25.
+    let route = match route {
+        RouteCase::Substory { key } if key == "root" => "%72oot".to_owned(),
+        _ => crate::encode_id_fragment(route.label()),
+    };
+    let mut id = format!("{}/{route}", crate::encode_id_fragment(story));
+    for component in components {
+        id.push('/');
+        id.push_str(&crate::encode_id_fragment(component));
+    }
+    id
 }
 
 fn controls_id(controls: &BTreeMap<String, ControlValue>) -> String {
@@ -465,15 +476,17 @@ impl CaptureRequest {
             return case_id.clone();
         }
         let controls = controls_id(&self.controls);
-        case_id([
-            self.story_key.as_str(),
-            self.route.label(),
-            self.viewport.name.as_str(),
-            self.presentation.name.as_str(),
-            self.theme.name.as_str(),
-            self.language.name.as_str(),
-            controls.as_str(),
-        ])
+        case_id(
+            &self.story_key,
+            &self.route,
+            [
+                self.viewport.name.as_str(),
+                self.presentation.name.as_str(),
+                self.theme.name.as_str(),
+                self.language.name.as_str(),
+                controls.as_str(),
+            ],
+        )
     }
 
     pub(crate) fn validate(&self) -> Result<String, StorybookTestError> {
@@ -667,17 +680,19 @@ impl CaptureMatrix {
                                     controls.validate()?;
                                     let width = viewport.width.to_string();
                                     let height = viewport.height.to_string();
-                                    let id = case_id([
+                                    let id = case_id(
                                         story.key(),
-                                        route.label(),
-                                        viewport.name.as_str(),
-                                        width.as_str(),
-                                        height.as_str(),
-                                        presentation.name.as_str(),
-                                        theme.name.as_str(),
-                                        language.name.as_str(),
-                                        controls.name.as_str(),
-                                    ]);
+                                        route,
+                                        [
+                                            viewport.name.as_str(),
+                                            width.as_str(),
+                                            height.as_str(),
+                                            presentation.name.as_str(),
+                                            theme.name.as_str(),
+                                            language.name.as_str(),
+                                            controls.name.as_str(),
+                                        ],
+                                    );
                                     let output_path = self.output_dir.as_ref().map(|directory| {
                                         directory
                                             .join(format!("{}.png", crate::case_file_name(&id)))
@@ -960,6 +975,31 @@ mod tests {
             .expect("matrix output path should be generated");
 
         assert_ne!(first, second);
+    }
+
+    #[test]
+    fn substory_named_root_has_its_own_capture_and_baseline() {
+        let mut request = CaptureRequest::new("crate-Button");
+        let root = request.id();
+        request.route = RouteCase::substory("root");
+        assert_ne!(request.id(), root);
+
+        let cases = CaptureMatrix::new()
+            .route(RouteCase::root())
+            .route(RouteCase::substory("root"))
+            .route(RouteCase::substory("%72oot"))
+            .output_dir("captures")
+            .expand(&descriptors())
+            .unwrap();
+        let store = crate::BaselineStore::new("baselines");
+        assert_eq!(cases.len(), 3);
+        for (index, case) in cases.iter().enumerate() {
+            for other in &cases[..index] {
+                assert_ne!(case.route_id, other.route_id);
+                assert_ne!(case.output_path, other.output_path);
+                assert_ne!(store.path_for(&case.id), store.path_for(&other.id));
+            }
+        }
     }
 
     #[test]
