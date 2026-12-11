@@ -1,4 +1,3 @@
-use super::story::literal_f64;
 use super::*;
 
 fn parse_control_field_args(field: &Field) -> syn::Result<Option<ControlFieldArgs>> {
@@ -145,19 +144,6 @@ pub(super) fn generated_control_fields_for_fields(
                 _ => quote! { ::gpui_storybook::StaticControlKind::Custom("custom") },
             }
         };
-        let static_min = args.min.as_ref().and_then(literal_f64);
-        let static_max = args.max.as_ref().and_then(literal_f64);
-        let static_step = args.step.as_ref().and_then(literal_f64);
-        let min = args
-            .min
-            .map_or_else(|| quote! { None }, |value| quote! { Some((#value) as f64) });
-        let max = args
-            .max
-            .map_or_else(|| quote! { None }, |value| quote! { Some((#value) as f64) });
-        let step = args
-            .step
-            .map_or_else(|| quote! { None }, |value| quote! { Some((#value) as f64) });
-
         generated.push(GeneratedControlField {
             ident,
             ty: field.ty.clone(),
@@ -178,12 +164,9 @@ pub(super) fn generated_control_fields_for_fields(
             key,
             kind,
             static_kind,
-            min,
-            max,
-            step,
-            static_min,
-            static_max,
-            static_step,
+            min: args.min,
+            max: args.max,
+            step: args.step,
             choice,
         });
     }
@@ -204,6 +187,11 @@ pub(super) fn generated_control_fields(
     generated_control_fields_for_fields(&data.fields)
 }
 
+// Let Rust apply the literal's suffix before widening it in both metadata paths.
+pub(super) fn bound_tokens(value: Option<&Expr>) -> TokenStream2 {
+    value.map_or_else(|| quote! { None }, |value| quote! { Some((#value) as f64) })
+}
+
 pub(super) fn story_controls_impl(
     type_ident: &syn::Ident,
     fields: &[GeneratedControlField],
@@ -216,9 +204,9 @@ pub(super) fn story_controls_impl(
         let description = &field.description;
         let category = &field.category;
         let kind = &field.kind;
-        let min = &field.min;
-        let max = &field.max;
-        let step = &field.step;
+        let min = bound_tokens(field.min.as_ref());
+        let max = bound_tokens(field.max.as_ref());
+        let step = bound_tokens(field.step.as_ref());
         let options = &field.options;
         let default = if field.choice {
             quote! { ::gpui_storybook::choice_control_value(&self.#ident) }
