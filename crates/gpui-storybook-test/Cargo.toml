@@ -35,6 +35,7 @@ inventory = { workspace = true }
 serde = { features = [ "derive" ], workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
+tempfile = { workspace = true }
 thiserror = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
@@ -42,7 +43,6 @@ tokio = { features = [ "full" ], workspace = true }
 
 [dev-dependencies]
 proptest = { default-features = false, features = [ "std" ], version = "1.12.0" }
-tempfile = { workspace = true }
 
 [lints]
 workspace = true
