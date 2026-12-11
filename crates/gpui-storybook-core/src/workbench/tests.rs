@@ -294,7 +294,7 @@ impl crate::controls::StoryControls for RecreatedControlStory {
                 default: self.values["ratio"].clone(),
                 bounds: crate::controls::ControlBounds {
                     min: Some(0.0),
-                    max: Some(1.0),
+                    max: Some(0.8),
                     step: Some(0.1),
                 },
                 options: Vec::new(),

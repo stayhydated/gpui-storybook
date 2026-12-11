@@ -330,11 +330,12 @@ impl StoryWorkbench {
                         ControlValue::Float(value) => value as f32,
                         _ => continue,
                     };
+                    let bounds = spec.bounds;
                     let state = cx.new(|_| {
                         SliderState::new()
-                            .min(spec.bounds.min.unwrap_or(0.0) as f32)
-                            .max(spec.bounds.max.unwrap_or(100.0) as f32)
-                            .step(spec.bounds.step.unwrap_or(1.0) as f32)
+                            .min(bounds.min.unwrap_or(0.0) as f32)
+                            .max(bounds.max.unwrap_or(100.0) as f32)
+                            .step(bounds.step.unwrap_or(1.0) as f32)
                             .default_value(numeric)
                     });
                     let target = target.clone();
@@ -349,7 +350,15 @@ impl StoryWorkbench {
                             let value = if integer {
                                 ControlValue::Integer(value.start().round() as i64)
                             } else {
-                                ControlValue::Float(value.start() as f64)
+                                // Restore exact f64 endpoints before checking bounds. For
+                                // example, widening the slider's 0.8_f32 exceeds 0.8_f64.
+                                let position = value.start();
+                                let exact = [bounds.min, bounds.max]
+                                    .into_iter()
+                                    .flatten()
+                                    .find(|bound| *bound as f32 == position)
+                                    .unwrap_or(f64::from(position));
+                                ControlValue::Float(exact)
                             };
                             let result = target.set(&control_key, value, cx);
                             this.last_error = result.err().map(|error| error.to_string().into());

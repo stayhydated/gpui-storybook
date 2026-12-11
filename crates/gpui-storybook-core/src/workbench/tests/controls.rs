@@ -110,7 +110,8 @@ fn external_story_recreation_rebinds_control_editor_subscriptions(cx: &mut TestA
             cx.emit(InputEvent::Change);
         });
         range.update(cx, |_, cx| {
-            cx.emit(SliderEvent::Change(0.75.into()));
+            // The f32 slider endpoint rounds above the declared f64 maximum.
+            cx.emit(SliderEvent::Change(0.8.into()));
         });
         color.update(cx, |_, cx| {
             cx.emit(ColorPickerEvent::Change(Some(tint)));
@@ -134,7 +135,7 @@ fn external_story_recreation_rebinds_control_editor_subscriptions(cx: &mut TestA
         [
             ControlValue::Text("rebound".to_owned()),
             ControlValue::Integer(9),
-            ControlValue::Float(0.75),
+            ControlValue::Float(0.8),
             ControlValue::Color(crate::controls::control_color(tint)),
         ]
     );
