@@ -329,7 +329,7 @@ impl RouteCase {
 }
 
 /// A named set of typed control values.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ControlCase {
     /// Stable case label used in reports and paths.
@@ -362,6 +362,12 @@ impl ControlCase {
         } else {
             Ok(())
         }
+    }
+}
+
+impl Default for ControlCase {
+    fn default() -> Self {
+        Self::defaults()
     }
 }
 
@@ -615,6 +621,9 @@ impl CaptureMatrix {
     }
 
     /// Expands this plan against discovered story descriptors.
+    ///
+    /// Duplicate case IDs are rejected before rendering. Give each control set
+    /// a unique name because its name identifies it in output and baseline paths.
     pub fn expand(
         &self,
         discovered: &[StoryDescriptor],
@@ -719,6 +728,12 @@ impl CaptureMatrix {
             }
         }
         cases.sort_by(|left, right| left.id.cmp(&right.id));
+        if let Some(pair) = cases.windows(2).find(|pair| pair[0].id == pair[1].id) {
+            return Err(StorybookTestError::InvalidCase {
+                field: "case_id".to_owned(),
+                message: format!("duplicate matrix case ID `{}`", pair[0].id),
+            });
+        }
         Ok(cases)
     }
 }
@@ -875,6 +890,40 @@ mod tests {
             .expand(&descriptors())
             .expect_err("story should be unknown");
         assert!(matches!(error, StorybookTestError::StoryNotFound { .. }));
+    }
+
+    #[test]
+    fn explicit_default_controls_match_the_implicit_matrix_case() {
+        let stories = descriptors();
+        let implicit = CaptureMatrix::new().expand(&stories).unwrap();
+        let explicit = CaptureMatrix::new()
+            .controls(ControlCase::default())
+            .expand(&stories)
+            .unwrap();
+
+        assert_eq!(explicit, implicit);
+    }
+
+    #[test]
+    fn matrix_rejects_duplicate_case_ids_for_different_control_values() {
+        let state = |enabled| {
+            ControlCase::new(
+                "state",
+                BTreeMap::from([("enabled".to_owned(), ControlValue::Boolean(enabled))]),
+            )
+        };
+        let error = CaptureMatrix::new()
+            .controls(state(true))
+            .controls(ControlCase::defaults())
+            .controls(state(false))
+            .expand(&descriptors())
+            .expect_err("different control sets cannot share a baseline");
+
+        assert!(matches!(
+            error,
+            StorybookTestError::InvalidCase { field, message }
+                if field == "case_id" && message.contains("/state")
+        ));
     }
 
     #[test]

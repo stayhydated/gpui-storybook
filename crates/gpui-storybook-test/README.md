@@ -64,9 +64,11 @@ fn main() -> Result<(), StorybookTestError> {
 }
 ```
 
-`HeadlessStoryRunner::run_matrix` executes those cases with a fresh application
-context per case. The [maintained capture test][example] supplies Storybook assets
-and a registered story to produce and verify a PNG.
+Give each control set a unique name. Matrix expansion rejects duplicate case
+IDs before rendering. `HeadlessStoryRunner::run_matrix` executes the expanded
+cases with a fresh application context per case. The [maintained capture
+test][example] supplies Storybook assets and a registered story to produce
+and verify a PNG.
 
 [crate-badge]: https://img.shields.io/crates/v/gpui-storybook-test.svg?label=gpui-storybook-test
 [crate]: https://crates.io/crates/gpui-storybook-test
