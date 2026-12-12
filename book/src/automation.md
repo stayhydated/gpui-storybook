@@ -49,11 +49,18 @@ cargo install --locked --git https://github.com/zortax/fakeland \
   --rev e374fc0ad1190f081cddf498bbe8fe96fdb94902 fakeland-cli
 ```
 
-Install the reusable launcher, then run MCP sessions through its private
-headless Wayland compositor:
+The `gpui-storybook-launch` 0.10.0 release on crates.io uses Sway. To get
+the Fakeland launcher, run this command from the root of a current
+[`gpui-storybook` checkout](https://github.com/stayhydated/gpui-storybook).
 
 ```bash
-cargo install gpui-storybook-launch
+cargo install --locked --path crates/gpui-storybook-launch
+```
+
+Return to your application workspace and start the MCP session through the
+launcher.
+
+```bash
 GPUI_STORYBOOK_MCP_STDIO=1 \
 gpui-storybook-launch -- cargo run -p my-app-storybook --features mcp
 ```
