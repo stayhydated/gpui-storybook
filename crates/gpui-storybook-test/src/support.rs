@@ -125,6 +125,7 @@ pub(super) fn initialize_portable_story_app(app: &mut App) -> Result<(), Storybo
 
 pub(super) fn apply_controls_to_story(
     story: &Entity<StoryContainer>,
+    story_key: &str,
     controls: &BTreeMap<String, ControlValue>,
     app: &mut App,
 ) -> Result<(), StorybookTestError> {
@@ -136,8 +137,9 @@ pub(super) fn apply_controls_to_story(
         story.control_target()
     }
     .ok_or_else(|| StorybookTestError::ControlsUnavailable {
-        key: "capture".to_owned(),
+        key: story_key.to_owned(),
     })?;
+    gpui_storybook_core::controls::validate_control_values(target.specs(), controls)?;
     for (key, value) in controls {
         target.set(key, value.clone(), app)?;
     }

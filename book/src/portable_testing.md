@@ -44,6 +44,11 @@ capturing. A story without a typed control target reports an empty control
 snapshot; applying a non-empty control map still fails with
 `ControlsUnavailable`.
 
+`PortableStory::apply_controls` checks the whole map against the declared
+controls before editing the story. For example, an out-of-range padding
+value leaves a preceding checkbox unchanged. A field conversion or custom
+setter can still fail during application, leaving earlier edits in place.
+
 Pass the application's normal `AssetSource` through `RunnerConfig` when stories
 load embedded fonts, icons, or images. Use the application initializer for
 consumer-owned GPUI globals. The built-in `light`, `dark`, `Default Light`, and

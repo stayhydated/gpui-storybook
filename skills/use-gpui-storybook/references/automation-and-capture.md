@@ -281,10 +281,14 @@ and hooks. Hooks can use `gpui_storybook_test::tokio_bridge::Tokio::spawn` or
 Matrix IDs encode each axis independently. Give each control set a unique
 name because matrix expansion rejects duplicate case IDs before rendering.
 Generated request IDs use a bounded digest for serialized controls while
-structured reports retain the complete
-typed values, and `output_dir` filenames preserve distinct case labels. Stories
-without typed controls report an empty control snapshot; a non-empty control map
-still fails. For an application-owned substory surface, install
+structured reports retain the complete typed values. The `output_dir`
+filenames preserve distinct case labels.
+
+Stories without typed controls report an empty control snapshot. A non-empty
+control map still fails. Portable and live control batches validate all
+entries against their specs before editing. If a field conversion or custom
+setter fails, re-read the controls because earlier edits may have succeeded.
+For an application-owned substory surface, install
 `RunnerConfig::route_capture` and let the callback own route verification and
 cropping without registering that route with the core capture helpers.
 

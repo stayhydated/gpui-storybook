@@ -75,15 +75,15 @@ impl PortableStory {
             .map_err(StorybookTestError::from)
     }
 
-    /// Applies a deterministic set of typed controls in key order.
+    /// Applies typed controls in key order after checking the entire map against
+    /// the story's control specs. A conversion or custom setter can still fail
+    /// after earlier edits have taken effect.
     pub fn apply_controls(
         &mut self,
         controls: &BTreeMap<String, ControlValue>,
     ) -> Result<(), StorybookTestError> {
-        for (key, value) in controls {
-            self.set_control(key.clone(), value.clone())?;
-        }
-        Ok(())
+        self.context
+            .update(|app| apply_controls_to_story(&self.story, &self.case.story_key, controls, app))
     }
 
     /// Reads current control metadata and values from the live story.
