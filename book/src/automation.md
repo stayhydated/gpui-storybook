@@ -49,8 +49,8 @@ cargo install --locked --git https://github.com/zortax/fakeland \
   --rev e374fc0ad1190f081cddf498bbe8fe96fdb94902 fakeland-cli
 ```
 
-The `gpui-storybook-launch` 0.10.0 release on crates.io uses Sway. To get
-the Fakeland launcher, run this command from the root of a current
+Use `gpui-storybook-launch` 0.11.0 for Fakeland. Version 0.10.0 uses Sway.
+To install the launcher from source, run this command from the root of the
 [`gpui-storybook` checkout](https://github.com/stayhydated/gpui-storybook).
 
 ```bash
