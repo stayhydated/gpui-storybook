@@ -103,6 +103,12 @@ Baseline policy is always explicit:
 - `BaselinePolicy::Update` creates or replaces the accepted PNG. Use it only in
   an intentional baseline-update command, never as a CI fallback.
 
+Pass a `BaselineStore` for both checks and updates. The runner validates the
+policy before opening the story or writing any output. During a check, keep
+the actual PNG separate from the accepted PNG. During an update, both paths
+can name the same file. The store stages the new PNG so an encoding failure
+leaves the accepted image intact.
+
 A matrix keeps running after a case failure and records typed failure data for
 every case. Fail the enclosing test or command when `MatrixReport::passed` is
 false.
