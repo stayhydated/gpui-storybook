@@ -271,8 +271,10 @@ controls and presentation, and captures the rendered root or substory region.
 On native targets, Storybook's Tokio bridge is installed before the core runtime
 and hooks. Hooks can use `gpui_storybook_test::tokio_bridge::Tokio::spawn` or
 `gpui_storybook_test::tokio_bridge::Tokio::handle`.
-Matrix IDs encode each axis independently. Generated request IDs use a bounded
-digest for serialized controls while structured reports retain the complete
+Matrix IDs encode each axis independently. Give each control set a unique
+name because matrix expansion rejects duplicate case IDs before rendering.
+Generated request IDs use a bounded digest for serialized controls while
+structured reports retain the complete
 typed values, and `output_dir` filenames preserve distinct case labels. Stories
 without typed controls report an empty control snapshot; a non-empty control map
 still fails. For an application-owned substory surface, install
