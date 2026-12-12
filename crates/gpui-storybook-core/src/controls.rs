@@ -127,8 +127,21 @@ impl<S: StoryControls> ControlTarget for EntityControlTarget<S> {
     }
 
     fn reset(&self, key: &str, cx: &mut App) -> Result<(), ControlError> {
-        let default = self.spec(key)?.default.clone();
-        self.set(key, default, cx)
+        let spec = self.spec(key)?;
+        // A captured f32 endpoint can widen just outside its declared f64 bound.
+        // Restore that exact bound before validation, without relaxing ordinary edits.
+        if let ControlValue::Float(value) = spec.default
+            && value.is_finite()
+            && let Some(bound) = spec
+                .bounds
+                .min
+                .filter(|&min| value < min)
+                .or_else(|| spec.bounds.max.filter(|&max| value > max))
+            && f64::from(bound as f32) == value
+        {
+            return self.set(key, ControlValue::Float(bound), cx);
+        }
+        self.set(key, spec.default.clone(), cx)
     }
 
     fn reset_all(&self, cx: &mut App) -> Result<(), ControlError> {
@@ -443,6 +456,53 @@ mod tests {
             },
             options: Vec::new(),
         }
+    }
+
+    #[gpui_kit::test]
+    fn individual_reset_restores_a_widened_f32_endpoint(cx: &mut App) {
+        struct Padding(f32);
+
+        impl StoryControls for Padding {
+            fn control_specs(&self) -> Vec<ControlSpec> {
+                let mut spec = range_spec_with_default(f64::from(self.0));
+                spec.bounds.min = Some(-0.8);
+                spec.bounds.max = Some(0.8);
+                vec![spec]
+            }
+
+            fn set_control_value(
+                &mut self,
+                key: &str,
+                value: ControlValue,
+            ) -> Result<(), ControlError> {
+                self.0 = f32::from_control_value(key, value)?;
+                Ok(())
+            }
+        }
+
+        for endpoint in [-0.8_f32, 0.8] {
+            let story = cx.new(|_| Padding(endpoint));
+            let target = EntityControlTarget::new(story.clone(), cx);
+            target.set("padding", ControlValue::Float(0.5), cx).unwrap();
+            assert!(matches!(
+                target.set("padding", endpoint.to_control_value(), cx),
+                Err(ControlError::RangeViolation { .. })
+            ));
+            assert_eq!(story.read(cx).0, 0.5);
+            target
+                .reset("padding", cx)
+                .expect("restore the f32 endpoint");
+            assert_eq!(story.read(cx).0, endpoint);
+        }
+
+        let story = cx.new(|_| Padding(0.9));
+        let target = EntityControlTarget::new(story.clone(), cx);
+        target.set("padding", ControlValue::Float(0.5), cx).unwrap();
+        assert!(matches!(
+            target.reset("padding", cx),
+            Err(ControlError::RangeViolation { .. })
+        ));
+        assert_eq!(story.read(cx).0, 0.5);
     }
 
     #[gpui_kit::test]
