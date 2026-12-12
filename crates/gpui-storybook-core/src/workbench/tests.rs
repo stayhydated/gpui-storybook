@@ -266,6 +266,16 @@ impl crate::controls::StoryControls for RecreatedControlStory {
     fn control_specs(&self) -> Vec<ControlSpec> {
         vec![
             ControlSpec {
+                key: "enabled".to_owned(),
+                label: "Enabled".to_owned(),
+                description: String::new(),
+                category: String::new(),
+                kind: ControlKind::Checkbox,
+                default: self.values["enabled"].clone(),
+                bounds: crate::controls::ControlBounds::default(),
+                options: Vec::new(),
+            },
+            ControlSpec {
                 key: "label".to_owned(),
                 label: "Label".to_owned(),
                 description: String::new(),
@@ -294,7 +304,7 @@ impl crate::controls::StoryControls for RecreatedControlStory {
                 default: self.values["ratio"].clone(),
                 bounds: crate::controls::ControlBounds {
                     min: Some(0.0),
-                    max: Some(1.0),
+                    max: Some(0.8),
                     step: Some(0.1),
                 },
                 options: Vec::new(),
@@ -326,6 +336,16 @@ impl crate::controls::StoryControls for RecreatedControlStory {
         key: &str,
         value: ControlValue,
     ) -> Result<(), crate::controls::ControlError> {
+        if key == "enabled"
+            && value == ControlValue::Boolean(true)
+            && self.values["count"] == ControlValue::Integer(1)
+        {
+            return Err(crate::controls::ControlError::InvalidValue {
+                key: key.to_owned(),
+                expected: "multiple items",
+                actual: "one item",
+            });
+        }
         let Some(current) = self.values.get_mut(key) else {
             return Err(crate::controls::ControlError::UnknownControl {
                 key: key.to_owned(),
@@ -351,6 +371,7 @@ impl crate::story::Story for RecreatedControlStory {
         cx.new(|cx| Self {
             focus_handle: cx.focus_handle(),
             values: BTreeMap::from([
+                ("enabled".to_owned(), ControlValue::Boolean(false)),
                 ("label".to_owned(), ControlValue::Text("default".to_owned())),
                 ("count".to_owned(), ControlValue::Integer(1)),
                 ("ratio".to_owned(), ControlValue::Float(0.25)),

@@ -1,4 +1,4 @@
-use super::controls::generated_control_fields_for_fields;
+use super::controls::{bound_tokens, generated_control_fields_for_fields};
 use super::*;
 
 impl Parse for StoryArgs {
@@ -90,20 +90,18 @@ pub(super) fn rustdoc_from_attrs(attrs: &[syn::Attribute]) -> String {
     lines.join("\n")
 }
 
-pub(super) fn literal_f64(expr: &Expr) -> Option<f64> {
+fn is_numeric_literal(expr: &Expr) -> bool {
     match expr {
         Expr::Lit(ExprLit {
-            lit: Lit::Int(value),
+            lit: Lit::Int(_) | Lit::Float(_),
             ..
-        }) => value.base10_parse().ok(),
-        Expr::Lit(ExprLit {
-            lit: Lit::Float(value),
-            ..
-        }) => value.base10_parse().ok(),
-        Expr::Unary(unary) if matches!(&unary.op, syn::UnOp::Neg(_)) => {
-            literal_f64(&unary.expr).map(|value| -value)
+        }) => true,
+        Expr::Unary(unary) if matches!(unary.op, syn::UnOp::Neg(_)) => {
+            is_numeric_literal(&unary.expr)
         },
-        _ => None,
+        Expr::Paren(paren) => is_numeric_literal(&paren.expr),
+        Expr::Group(group) => is_numeric_literal(&group.expr),
+        _ => false,
     }
 }
 
@@ -114,15 +112,12 @@ fn static_control_tokens(fields: &[GeneratedControlField]) -> TokenStream2 {
         let description = &field.description;
         let category = &field.category;
         let kind = &field.static_kind;
-        let min = field
-            .static_min
-            .map_or_else(|| quote! { None }, |value| quote! { Some(#value) });
-        let max = field
-            .static_max
-            .map_or_else(|| quote! { None }, |value| quote! { Some(#value) });
-        let step = field
-            .static_step
-            .map_or_else(|| quote! { None }, |value| quote! { Some(#value) });
+        let literal_bound = |value: &Option<Expr>| {
+            bound_tokens(value.as_ref().filter(|expr| is_numeric_literal(expr)))
+        };
+        let min = literal_bound(&field.min);
+        let max = literal_bound(&field.max);
+        let step = literal_bound(&field.step);
         let options = &field.options;
 
         quote! {

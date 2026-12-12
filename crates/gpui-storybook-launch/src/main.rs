@@ -35,10 +35,11 @@ fn parse_args(
                 .ok_or_else(|| std::io::Error::other("missing child command after `--`"))?;
             return Ok((LaunchCommand::new(program, args), options));
         } else if arg == "--fakeland" {
-            options.fakeland =
-                Some(args.next().ok_or_else(|| {
-                    std::io::Error::other("--fakeland requires an executable path")
-                })?);
+            let path = args
+                .next()
+                .filter(|path| !path.is_empty() && path != "--")
+                .ok_or_else(|| std::io::Error::other("--fakeland requires an executable path"))?;
+            options.fakeland = Some(path);
         } else {
             return Err(std::io::Error::other(format!(
                 "unexpected launcher argument `{}`; put the child command after `--`",
@@ -58,6 +59,18 @@ fn print_usage() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_fakeland_path_does_not_consume_the_child_separator() {
+        for args in [
+            vec!["--fakeland"],
+            vec!["--fakeland", "--", "cargo", "run"],
+            vec!["--fakeland", "", "--", "cargo"],
+        ] {
+            let error = parse_args(args.into_iter().map(OsString::from)).unwrap_err();
+            assert_eq!(error.to_string(), "--fakeland requires an executable path");
+        }
+    }
 
     #[test]
     fn parser_keeps_child_arguments_after_separator() {

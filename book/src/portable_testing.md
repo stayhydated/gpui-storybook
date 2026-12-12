@@ -44,6 +44,11 @@ capturing. A story without a typed control target reports an empty control
 snapshot; applying a non-empty control map still fails with
 `ControlsUnavailable`.
 
+`PortableStory::apply_controls` checks the whole map against the declared
+controls before editing the story. For example, an out-of-range padding
+value leaves a preceding checkbox unchanged. A field conversion or custom
+setter can still fail during application, leaving earlier edits in place.
+
 Pass the application's normal `AssetSource` through `RunnerConfig` when stories
 load embedded fonts, icons, or images. Use the application initializer for
 consumer-owned GPUI globals. The built-in `light`, `dark`, `Default Light`, and
@@ -56,10 +61,13 @@ runner fails the case instead of attaching an unapplied label to a capture.
 `CaptureMatrix` expands the Cartesian product of stories, root or substory
 routes, viewports, canvas backgrounds, themes, languages, and named typed-control
 sets. Stable case IDs identify each combination in output paths, baselines,
-and structured reports. Distinct axis values and labels get distinct filenames;
-control maps use bounded digests in request IDs and retain their complete typed
-values in reports. This matrix captures one story at two viewports in light and
-dark presentation:
+and structured reports. Give each control set a unique name. Two sets with
+the same name produce the same matrix ID even if their values differ, so
+expansion rejects duplicate IDs before rendering. `ControlCase::default()`
+selects the empty set named `default`. Individual request IDs use bounded
+digests for control maps, and reports retain the full typed values.
+
+This matrix captures one story at two viewports in light and dark presentation:
 
 ```rust,no_run
 use gpui_storybook_test::{
@@ -102,6 +110,12 @@ Baseline policy is always explicit:
   tolerance. Missing and mismatched images remain report outcomes.
 - `BaselinePolicy::Update` creates or replaces the accepted PNG. Use it only in
   an intentional baseline-update command, never as a CI fallback.
+
+Pass a `BaselineStore` for both checks and updates. The runner validates the
+policy before opening the story or writing any output. During a check, keep
+the actual PNG separate from the accepted PNG. During an update, both paths
+can name the same file. The store stages the new PNG so an encoding failure
+leaves the accepted image intact.
 
 A matrix keeps running after a case failure and records typed failure data for
 every case. Fail the enclosing test or command when `MatrixReport::passed` is
