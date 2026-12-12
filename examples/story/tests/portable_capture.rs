@@ -45,3 +45,45 @@ fn portable_runner_captures_a_registered_story() {
         "the capture output should be a PNG"
     );
 }
+
+#[test]
+fn checking_a_capture_cannot_replace_its_own_baseline() {
+    use gpui_storybook_test::{
+        BaselinePolicy, BaselineStatus, BaselineStore, BaselineTolerance, StorybookTestError,
+        ViewportCase,
+    };
+
+    let directory = tempfile::tempdir().unwrap();
+    let store = BaselineStore::new(directory.path());
+    let runner = HeadlessStoryRunner::new(
+        RunnerConfig::default().asset_source(Arc::new(gpui_storybook::Assets)),
+    );
+    let mut request = CaptureRequest::new(STORY_KEY);
+    request.case_id = Some("button".into());
+    let path = store.path_for("button");
+    request.output_path = Some(path.clone());
+    let updated = runner
+        .capture_with_baseline(request.clone(), Some(&store), BaselinePolicy::Update)
+        .unwrap();
+    assert_eq!(updated.baseline.unwrap().status, BaselineStatus::Updated);
+    let accepted = std::fs::read(&path).unwrap();
+
+    // Keep the same case ID but force a different image size.
+    request.viewport = ViewportCase::mobile();
+    let check = BaselinePolicy::check(BaselineTolerance::exact());
+    let result = runner.capture_with_baseline(request.clone(), Some(&store), check.clone());
+    assert!(
+        std::fs::read(&path).unwrap() == accepted,
+        "check overwrote the accepted PNG"
+    );
+    assert!(
+        matches!(result, Err(StorybookTestError::InvalidCase { field, .. }) if field == "output_path")
+    );
+
+    request.output_path = Some(directory.path().join("actual.png"));
+    let report = runner
+        .capture_with_baseline(request, Some(&store), check)
+        .unwrap();
+    assert_eq!(report.baseline.unwrap().status, BaselineStatus::Mismatch);
+    assert!(report.output_path.unwrap().is_file());
+}

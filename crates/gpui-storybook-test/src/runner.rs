@@ -35,6 +35,9 @@ impl HeadlessStoryRunner {
     }
 
     /// Captures one request and applies an explicit visual baseline policy.
+    ///
+    /// With [`BaselinePolicy::Check`], the output PNG must be distinct from the
+    /// case's accepted baseline. Use [`BaselinePolicy::Update`] to replace it.
     pub fn capture_with_baseline(
         &self,
         request: CaptureRequest,
@@ -201,6 +204,12 @@ impl HeadlessStoryRunner {
         baseline_store: Option<&BaselineStore>,
         baseline_policy: BaselinePolicy,
     ) -> Result<CaptureReport, StorybookTestError> {
+        if let (BaselinePolicy::Check { .. }, Some(output)) = (&baseline_policy, &case.output_path)
+        {
+            let store = baseline_store.ok_or(StorybookTestError::BaselineStoreRequired)?;
+            validate_check_output(output, &store.path_for(&case.id))?;
+        }
+
         let performance_options = case.performance.clone();
         let settle_frames = effective_settle_frames(
             case.settle_frames,
