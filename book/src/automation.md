@@ -2,10 +2,10 @@
 
 On Linux or macOS, enable the `mcp` feature to inspect and open stories from
 another process. Live story-region PNG capture uses the native renderer on
-macOS. For published Linux headless captures, use the portable test runner. The feature
-is unsupported on Windows and produces a compile-time error there. The standard
-gallery view attaches the automation controller installed by
-`gpui_storybook::init`.
+macOS. For headless captures and visual baseline checks on Linux, use the
+[portable test runner](portable_testing.md#keep-baseline-updates-intentional).
+Enabling `mcp` on Windows produces a compile-time error. The standard gallery
+view attaches the automation controller installed by `gpui_storybook::init`.
 
 ## Pin the Wayland capture backends
 

@@ -21,10 +21,12 @@ through `RunnerConfig`.
 Rendered regions and semantic registrations belong to each app/window context.
 Fresh contexts and frames isolate identical route keys across matrix cases.
 
-`BaselinePolicy::Check` verifies accepted output, while
-`BaselinePolicy::Update` makes baseline acceptance explicit. Both require a
-`BaselineStore`. Checks keep actual and accepted PNGs separate. Updates stage
-the replacement even when the output path names the accepted PNG.
+Use `runner.check_baselines(&store, tolerance)` for verification and
+`runner.update_baselines(&store)` for explicit acceptance. Both return a
+`BaselineRun` that requires a `BaselineStore` at compile time. Call
+`capture(request)` or `run_matrix(&matrix)` on the run. Checks keep actual
+and accepted PNGs separate. Updates stage the replacement even when the
+output path names the accepted PNG.
 
 The optional `performance` feature records GPUI profiler samples for draw and
 dirty-to-present budgets.
@@ -65,8 +67,8 @@ fn main() -> Result<(), StorybookTestError> {
 ```
 
 Give each control set a unique name. Matrix expansion rejects duplicate case
-IDs before rendering. `HeadlessStoryRunner::run_matrix` executes the expanded
-cases with a fresh application context per case. The [maintained capture
+IDs before rendering. Check `MatrixReport::passed` after each run because
+case failures are part of the report. The [maintained capture
 test][example] supplies Storybook assets and a registered story to produce
 and verify a PNG.
 
