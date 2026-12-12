@@ -23,11 +23,18 @@ portable captures.
 
 On Linux, install the [Fakeland CLI](https://github.com/zortax/fakeland) and
 Mesa's software drivers (`libgl1-mesa-dri` and `mesa-vulkan-drivers` on Debian
-or Ubuntu). Install the launcher and run stdio and startup-capture sessions
-through it:
+or Ubuntu). The crates.io release of `gpui-storybook-launch` 0.10.0 uses
+Sway. Install the Fakeland launcher from the root of a current
+`stayhydated/gpui-storybook` checkout.
 
 ```bash
-cargo install gpui-storybook-launch
+cargo install --locked --path crates/gpui-storybook-launch
+```
+
+Return to your application workspace and run stdio and startup-capture
+sessions through the launcher.
+
+```bash
 GPUI_STORYBOOK_MCP_STDIO=1 \
 gpui-storybook-launch -- cargo run -p my-app-storybook --features mcp
 ```
