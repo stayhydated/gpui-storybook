@@ -288,8 +288,10 @@ configuration error to fail the case instead of recording a misleading label.
 Build deterministic matrices from route, viewport, canvas background, theme,
 language, and named control axes. Keep baseline policy explicit: use `Check`
 in verification, and expose `Update` only through a deliberate acceptance
-workflow. With the `performance` feature, require enough native GPUI profiler
-samples before enforcing draw or dirty-to-present p95 and maximum budgets.
+workflow. Supply a `BaselineStore` for either policy and keep check outputs
+separate from accepted PNGs. With the `performance` feature, require enough
+native GPUI profiler samples before enforcing draw or dirty-to-present p95
+and maximum budgets.
 `PerformanceBudget` duration setters saturate at `u64::MAX` nanoseconds.
 
 In the pinned `gpui-pre` 0.3.15 stack, `current_headless_renderer` returns a

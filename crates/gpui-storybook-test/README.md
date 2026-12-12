@@ -22,8 +22,11 @@ Rendered regions and semantic registrations belong to each app/window context.
 Fresh contexts and frames isolate identical route keys across matrix cases.
 
 `BaselinePolicy::Check` verifies accepted output, while
-`BaselinePolicy::Update` makes baseline acceptance explicit. The optional
-`performance` feature records GPUI profiler samples for draw and
+`BaselinePolicy::Update` makes baseline acceptance explicit. Both require a
+`BaselineStore`. Checks keep actual and accepted PNGs separate. Updates stage
+the replacement even when the output path names the accepted PNG.
+
+The optional `performance` feature records GPUI profiler samples for draw and
 dirty-to-present budgets.
 
 Capture output depends on the current platform renderer, fonts, assets, and CI

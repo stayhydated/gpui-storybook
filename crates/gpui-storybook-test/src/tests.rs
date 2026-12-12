@@ -50,6 +50,32 @@ fn custom_substory_capture_owns_route_verification() {
 }
 
 #[test]
+fn invalid_baseline_configuration_fails_before_opening_the_story() {
+    let runner = HeadlessStoryRunner::default();
+    let request = CaptureRequest::new("unregistered");
+    let check = BaselinePolicy::check(BaselineTolerance::exact());
+    for policy in [check, BaselinePolicy::Update] {
+        assert!(matches!(
+            runner.capture_with_baseline(request.clone(), None, policy),
+            Err(StorybookTestError::BaselineStoreRequired)
+        ));
+    }
+
+    let invalid = BaselinePolicy::check(BaselineTolerance {
+        max_mean_absolute_error: f64::NAN,
+        ..BaselineTolerance::exact()
+    });
+    let directory = tempfile::tempdir().unwrap();
+    let store = BaselineStore::new(directory.path());
+    assert!(matches!(
+        runner.capture_with_baseline(request, Some(&store), invalid),
+        Err(StorybookTestError::Baseline(
+            BaselineError::InvalidTolerance { .. }
+        ))
+    ));
+}
+
+#[test]
 fn check_rejects_missing_and_hard_linked_baseline_outputs() {
     let directory = tempfile::tempdir().unwrap();
     let store = BaselineStore::new(directory.path());

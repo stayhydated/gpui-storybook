@@ -8,9 +8,12 @@
 
 #![cfg(any(target_os = "linux", target_os = "macos"))]
 
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, rc::Rc, sync::Arc};
 
-use gpui_storybook_test::{CaptureRequest, HeadlessStoryRunner, RunnerConfig};
+use gpui_storybook_test::{
+    BaselineError, BaselinePolicy, BaselineStatus, BaselineStore, BaselineTolerance,
+    CaptureRequest, HeadlessStoryRunner, RouteCase, RunnerConfig, StorybookTestError, ViewportCase,
+};
 
 // Keep the story-bearing library linked so inventory discovery sees its
 // registrations.
@@ -48,11 +51,6 @@ fn portable_runner_captures_a_registered_story() {
 
 #[test]
 fn checking_a_capture_cannot_replace_its_own_baseline() {
-    use gpui_storybook_test::{
-        BaselinePolicy, BaselineStatus, BaselineStore, BaselineTolerance, StorybookTestError,
-        ViewportCase,
-    };
-
     let directory = tempfile::tempdir().unwrap();
     let store = BaselineStore::new(directory.path());
     let runner = HeadlessStoryRunner::new(
@@ -86,4 +84,70 @@ fn checking_a_capture_cannot_replace_its_own_baseline() {
         .unwrap();
     assert_eq!(report.baseline.unwrap().status, BaselineStatus::Mismatch);
     assert!(report.output_path.unwrap().is_file());
+}
+
+#[test]
+fn failed_update_preserves_the_accepted_png_when_it_is_also_the_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = BaselineStore::new(directory.path());
+    let runner = HeadlessStoryRunner::new(
+        RunnerConfig::default()
+            .asset_source(Arc::new(gpui_storybook::Assets))
+            .route_capture(Rc::new(|_, _, _| Ok(Default::default()))),
+    );
+    let mut request = CaptureRequest::new(STORY_KEY);
+    request.case_id = Some("button".into());
+    let path = store.path_for("button");
+    request.output_path = Some(path.clone());
+    runner
+        .capture_with_baseline(request.clone(), Some(&store), BaselinePolicy::Update)
+        .unwrap();
+    let accepted = std::fs::read(&path).unwrap();
+
+    // The application-owned crop callback returns an empty image that PNG cannot encode.
+    request.route = RouteCase::substory("empty");
+    let alias = directory.path().join("actual.png");
+    std::fs::hard_link(&path, &alias).unwrap();
+    for output in [&path, &alias] {
+        request.output_path = Some(output.clone());
+        let result =
+            runner.capture_with_baseline(request.clone(), Some(&store), BaselinePolicy::Update);
+        assert!(
+            std::fs::read(&path).unwrap() == accepted,
+            "failed update damaged the accepted PNG"
+        );
+        assert!(matches!(
+            result,
+            Err(StorybookTestError::Baseline(BaselineError::Encode { .. }))
+        ));
+    }
+
+    // A successful replacement detaches the hard link. Both paths must show the new capture.
+    request.route = RouteCase::Root;
+    request.viewport = ViewportCase::mobile();
+    request.output_path = Some(alias.clone());
+    runner
+        .capture_with_baseline(request, Some(&store), BaselinePolicy::Update)
+        .unwrap();
+    let updated = std::fs::read(&path).unwrap();
+    assert!(updated != accepted);
+    assert!(std::fs::read(alias).unwrap() == updated);
+}
+
+#[test]
+fn update_without_a_store_does_not_write_output() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = directory.path().join("actual.png");
+    let runner = HeadlessStoryRunner::new(
+        RunnerConfig::default().asset_source(Arc::new(gpui_storybook::Assets)),
+    );
+    let mut request = CaptureRequest::new(STORY_KEY);
+    request.output_path = Some(output.clone());
+
+    let result = runner.capture_with_baseline(request, None, BaselinePolicy::Update);
+    assert!(matches!(
+        result,
+        Err(StorybookTestError::BaselineStoreRequired)
+    ));
+    assert!(!output.exists());
 }
