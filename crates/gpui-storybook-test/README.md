@@ -22,8 +22,11 @@ Rendered regions and semantic registrations belong to each app/window context.
 Fresh contexts and frames isolate identical route keys across matrix cases.
 
 `BaselinePolicy::Check` verifies accepted output, while
-`BaselinePolicy::Update` makes baseline acceptance explicit. The optional
-`performance` feature records GPUI profiler samples for draw and
+`BaselinePolicy::Update` makes baseline acceptance explicit. Both require a
+`BaselineStore`. Checks keep actual and accepted PNGs separate. Updates stage
+the replacement even when the output path names the accepted PNG.
+
+The optional `performance` feature records GPUI profiler samples for draw and
 dirty-to-present budgets.
 
 Capture output depends on the current platform renderer, fonts, assets, and CI
@@ -61,9 +64,11 @@ fn main() -> Result<(), StorybookTestError> {
 }
 ```
 
-`HeadlessStoryRunner::run_matrix` executes those cases with a fresh application
-context per case. The [maintained capture test][example] supplies Storybook assets
-and a registered story to produce and verify a PNG.
+Give each control set a unique name. Matrix expansion rejects duplicate case
+IDs before rendering. `HeadlessStoryRunner::run_matrix` executes the expanded
+cases with a fresh application context per case. The [maintained capture
+test][example] supplies Storybook assets and a registered story to produce
+and verify a PNG.
 
 [crate-badge]: https://img.shields.io/crates/v/gpui-storybook-test.svg?label=gpui-storybook-test
 [crate]: https://crates.io/crates/gpui-storybook-test

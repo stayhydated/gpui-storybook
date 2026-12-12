@@ -18,10 +18,13 @@ impl StoryWorkbench {
                 let target = target.clone();
                 let control_key = key.clone();
                 Checkbox::new(format!("workbench-control-{key}"))
+                    .accessibility_label(spec.label.clone())
                     .checked(checked)
-                    .on_click(move |checked, _, cx| {
-                        let _ = target.set(&control_key, ControlValue::Boolean(*checked), cx);
-                    })
+                    .on_click(cx.listener(move |this, checked: &bool, _, cx| {
+                        let result = target.set(&control_key, ControlValue::Boolean(*checked), cx);
+                        this.last_error = result.err().map(|error| error.to_string().into());
+                        cx.notify();
+                    }))
                     .into_any_element()
             },
             ControlKind::Select => {
@@ -102,6 +105,7 @@ impl StoryWorkbench {
         let key_for_reset = key.clone();
         v_flex()
             .id(format!("workbench-control-row-{key}"))
+            .debug_selector(|| format!("workbench-control-row-{key}"))
             .gap_2()
             .py_3()
             .border_b_1()

@@ -23,11 +23,18 @@ portable captures.
 
 On Linux, install the [Fakeland CLI](https://github.com/zortax/fakeland) and
 Mesa's software drivers (`libgl1-mesa-dri` and `mesa-vulkan-drivers` on Debian
-or Ubuntu). Install the launcher and run stdio and startup-capture sessions
-through it:
+or Ubuntu). The crates.io release of `gpui-storybook-launch` 0.10.0 uses
+Sway. Install the Fakeland launcher from the root of a current
+`stayhydated/gpui-storybook` checkout.
 
 ```bash
-cargo install gpui-storybook-launch
+cargo install --locked --path crates/gpui-storybook-launch
+```
+
+Return to your application workspace and run stdio and startup-capture
+sessions through the launcher.
+
+```bash
 GPUI_STORYBOOK_MCP_STDIO=1 \
 gpui-storybook-launch -- cargo run -p my-app-storybook --features mcp
 ```
@@ -271,11 +278,17 @@ controls and presentation, and captures the rendered root or substory region.
 On native targets, Storybook's Tokio bridge is installed before the core runtime
 and hooks. Hooks can use `gpui_storybook_test::tokio_bridge::Tokio::spawn` or
 `gpui_storybook_test::tokio_bridge::Tokio::handle`.
-Matrix IDs encode each axis independently. Generated request IDs use a bounded
-digest for serialized controls while structured reports retain the complete
-typed values, and `output_dir` filenames preserve distinct case labels. Stories
-without typed controls report an empty control snapshot; a non-empty control map
-still fails. For an application-owned substory surface, install
+Matrix IDs encode each axis independently. Give each control set a unique
+name because matrix expansion rejects duplicate case IDs before rendering.
+Generated request IDs use a bounded digest for serialized controls while
+structured reports retain the complete typed values. The `output_dir`
+filenames preserve distinct case labels.
+
+Stories without typed controls report an empty control snapshot. A non-empty
+control map still fails. Portable and live control batches validate all
+entries against their specs before editing. If a field conversion or custom
+setter fails, re-read the controls because earlier edits may have succeeded.
+For an application-owned substory surface, install
 `RunnerConfig::route_capture` and let the callback own route verification and
 cropping without registering that route with the core capture helpers.
 
@@ -288,8 +301,10 @@ configuration error to fail the case instead of recording a misleading label.
 Build deterministic matrices from route, viewport, canvas background, theme,
 language, and named control axes. Keep baseline policy explicit: use `Check`
 in verification, and expose `Update` only through a deliberate acceptance
-workflow. With the `performance` feature, require enough native GPUI profiler
-samples before enforcing draw or dirty-to-present p95 and maximum budgets.
+workflow. Supply a `BaselineStore` for either policy and keep check outputs
+separate from accepted PNGs. With the `performance` feature, require enough
+native GPUI profiler samples before enforcing draw or dirty-to-present p95
+and maximum budgets.
 `PerformanceBudget` duration setters saturate at `u64::MAX` nanoseconds.
 
 In the pinned `gpui-pre` 0.3.15 stack, `current_headless_renderer` returns a

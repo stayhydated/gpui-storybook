@@ -19,6 +19,29 @@ pub(super) fn headless_error(error: anyhow::Error) -> StorybookTestError {
     }
 }
 
+pub(super) fn output_aliases_baseline(
+    output: &Path,
+    baseline: &Path,
+) -> Result<bool, StorybookTestError> {
+    if output == baseline {
+        return Ok(true);
+    }
+    let output_error = |error: std::io::Error| StorybookTestError::Output {
+        path: output.to_path_buf(),
+        message: error.to_string(),
+    };
+    // File identity also catches hard links. When a file does not exist yet,
+    // compare absolute names so a check cannot create its own missing baseline.
+    match same_file::is_same_file(output, baseline) {
+        Ok(same) => Ok(same),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            Ok(std::path::absolute(output).map_err(output_error)?
+                == std::path::absolute(baseline).map_err(output_error)?)
+        },
+        Err(error) => Err(output_error(error)),
+    }
+}
+
 pub(super) fn write_png(path: &Path, image: &RgbaImage) -> Result<(), StorybookTestError> {
     if let Some(parent) = path
         .parent()
@@ -102,6 +125,7 @@ pub(super) fn initialize_portable_story_app(app: &mut App) -> Result<(), Storybo
 
 pub(super) fn apply_controls_to_story(
     story: &Entity<StoryContainer>,
+    story_key: &str,
     controls: &BTreeMap<String, ControlValue>,
     app: &mut App,
 ) -> Result<(), StorybookTestError> {
@@ -113,8 +137,9 @@ pub(super) fn apply_controls_to_story(
         story.control_target()
     }
     .ok_or_else(|| StorybookTestError::ControlsUnavailable {
-        key: "capture".to_owned(),
+        key: story_key.to_owned(),
     })?;
+    gpui_storybook_core::controls::validate_control_values(target.specs(), controls)?;
     for (key, value) in controls {
         target.set(key, value.clone(), app)?;
     }

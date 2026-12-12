@@ -233,25 +233,39 @@ impl BaselineStore {
     }
 
     /// Intentionally replaces the baseline at `case_id` with `actual`.
+    ///
+    /// The accepted PNG stays intact if encoding or writing its replacement fails.
     pub fn update(
         &self,
         case_id: &str,
         actual: &RgbaImage,
     ) -> Result<BaselineReport, BaselineError> {
         let path = self.path_for(case_id);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|source| BaselineError::Io {
-                path: parent.to_path_buf(),
-                source,
-            })?;
-        }
+        let parent = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        fs::create_dir_all(parent).map_err(|source| BaselineError::Io {
+            path: parent.to_path_buf(),
+            source,
+        })?;
 
+        // Stage beside the destination so persist can replace it with a single rename.
+        let io_error = |source| BaselineError::Io {
+            path: path.clone(),
+            source,
+        };
+        let mut staged = tempfile::NamedTempFile::new_in(parent).map_err(io_error)?;
         actual
-            .save_with_format(&path, image::ImageFormat::Png)
+            .write_to(staged.as_file_mut(), image::ImageFormat::Png)
             .map_err(|source| BaselineError::Encode {
                 path: path.clone(),
                 source,
             })?;
+        staged.as_file().sync_all().map_err(io_error)?;
+        staged
+            .persist(&path)
+            .map_err(|error| io_error(error.error))?;
 
         Ok(BaselineReport {
             path,
@@ -422,6 +436,25 @@ mod tests {
         assert_eq!(mismatching.status, BaselineStatus::Mismatch);
         assert_eq!(mismatching.different_pixels, 2);
         assert_eq!(mismatching.max_channel_delta, 1);
+    }
+
+    #[test]
+    fn failed_update_preserves_the_accepted_png() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = BaselineStore::new(directory.path());
+        let original = RgbaImage::from_pixel(1, 1, Rgba([10, 20, 30, 255]));
+        let path = store.update("button", &original).unwrap().path;
+        let accepted = fs::read(&path).unwrap();
+
+        // A zero-width image cannot be encoded as a PNG.
+        let error = store.update("button", &RgbaImage::new(0, 1)).unwrap_err();
+        assert!(matches!(error, BaselineError::Encode { path: ref failed, .. } if failed == &path));
+        assert_eq!(fs::read(&path).unwrap(), accepted);
+        assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 1);
+
+        let replacement = RgbaImage::from_pixel(1, 1, Rgba([40, 50, 60, 255]));
+        store.update("button", &replacement).unwrap();
+        assert_eq!(image::open(path).unwrap().into_rgba8(), replacement);
     }
 
     #[test]

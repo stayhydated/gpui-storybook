@@ -9,12 +9,23 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::{collections::BTreeMap, path::PathBuf};
 
-fn case_id<'a>(components: impl IntoIterator<Item = &'a str>) -> String {
-    components
-        .into_iter()
-        .map(crate::encode_id_fragment)
-        .collect::<Vec<_>>()
-        .join("/")
+fn case_id<'a>(
+    story: &str,
+    route: &RouteCase,
+    components: impl IntoIterator<Item = &'a str>,
+) -> String {
+    // Keep the existing root ID. Escape the first letter only for the namesake
+    // substory. A literal percent in a key is always encoded as %25.
+    let route = match route {
+        RouteCase::Substory { key } if key == "root" => "%72oot".to_owned(),
+        _ => crate::encode_id_fragment(route.label()),
+    };
+    let mut id = format!("{}/{route}", crate::encode_id_fragment(story));
+    for component in components {
+        id.push('/');
+        id.push_str(&crate::encode_id_fragment(component));
+    }
+    id
 }
 
 fn controls_id(controls: &BTreeMap<String, ControlValue>) -> String {
@@ -318,7 +329,7 @@ impl RouteCase {
 }
 
 /// A named set of typed control values.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct ControlCase {
     /// Stable case label used in reports and paths.
@@ -351,6 +362,12 @@ impl ControlCase {
         } else {
             Ok(())
         }
+    }
+}
+
+impl Default for ControlCase {
+    fn default() -> Self {
+        Self::defaults()
     }
 }
 
@@ -465,15 +482,17 @@ impl CaptureRequest {
             return case_id.clone();
         }
         let controls = controls_id(&self.controls);
-        case_id([
-            self.story_key.as_str(),
-            self.route.label(),
-            self.viewport.name.as_str(),
-            self.presentation.name.as_str(),
-            self.theme.name.as_str(),
-            self.language.name.as_str(),
-            controls.as_str(),
-        ])
+        case_id(
+            &self.story_key,
+            &self.route,
+            [
+                self.viewport.name.as_str(),
+                self.presentation.name.as_str(),
+                self.theme.name.as_str(),
+                self.language.name.as_str(),
+                controls.as_str(),
+            ],
+        )
     }
 
     pub(crate) fn validate(&self) -> Result<String, StorybookTestError> {
@@ -602,6 +621,9 @@ impl CaptureMatrix {
     }
 
     /// Expands this plan against discovered story descriptors.
+    ///
+    /// Duplicate case IDs are rejected before rendering. Give each control set
+    /// a unique name because its name identifies it in output and baseline paths.
     pub fn expand(
         &self,
         discovered: &[StoryDescriptor],
@@ -667,17 +689,19 @@ impl CaptureMatrix {
                                     controls.validate()?;
                                     let width = viewport.width.to_string();
                                     let height = viewport.height.to_string();
-                                    let id = case_id([
+                                    let id = case_id(
                                         story.key(),
-                                        route.label(),
-                                        viewport.name.as_str(),
-                                        width.as_str(),
-                                        height.as_str(),
-                                        presentation.name.as_str(),
-                                        theme.name.as_str(),
-                                        language.name.as_str(),
-                                        controls.name.as_str(),
-                                    ]);
+                                        route,
+                                        [
+                                            viewport.name.as_str(),
+                                            width.as_str(),
+                                            height.as_str(),
+                                            presentation.name.as_str(),
+                                            theme.name.as_str(),
+                                            language.name.as_str(),
+                                            controls.name.as_str(),
+                                        ],
+                                    );
                                     let output_path = self.output_dir.as_ref().map(|directory| {
                                         directory
                                             .join(format!("{}.png", crate::case_file_name(&id)))
@@ -704,6 +728,12 @@ impl CaptureMatrix {
             }
         }
         cases.sort_by(|left, right| left.id.cmp(&right.id));
+        if let Some(pair) = cases.windows(2).find(|pair| pair[0].id == pair[1].id) {
+            return Err(StorybookTestError::InvalidCase {
+                field: "case_id".to_owned(),
+                message: format!("duplicate matrix case ID `{}`", pair[0].id),
+            });
+        }
         Ok(cases)
     }
 }
@@ -863,6 +893,40 @@ mod tests {
     }
 
     #[test]
+    fn explicit_default_controls_match_the_implicit_matrix_case() {
+        let stories = descriptors();
+        let implicit = CaptureMatrix::new().expand(&stories).unwrap();
+        let explicit = CaptureMatrix::new()
+            .controls(ControlCase::default())
+            .expand(&stories)
+            .unwrap();
+
+        assert_eq!(explicit, implicit);
+    }
+
+    #[test]
+    fn matrix_rejects_duplicate_case_ids_for_different_control_values() {
+        let state = |enabled| {
+            ControlCase::new(
+                "state",
+                BTreeMap::from([("enabled".to_owned(), ControlValue::Boolean(enabled))]),
+            )
+        };
+        let error = CaptureMatrix::new()
+            .controls(state(true))
+            .controls(ControlCase::defaults())
+            .controls(state(false))
+            .expand(&descriptors())
+            .expect_err("different control sets cannot share a baseline");
+
+        assert!(matches!(
+            error,
+            StorybookTestError::InvalidCase { field, message }
+                if field == "case_id" && message.contains("/state")
+        ));
+    }
+
+    #[test]
     fn request_ids_include_a_bounded_control_digest_when_not_explicit() {
         let mut request = CaptureRequest::new("crate-Button");
         request
@@ -960,6 +1024,31 @@ mod tests {
             .expect("matrix output path should be generated");
 
         assert_ne!(first, second);
+    }
+
+    #[test]
+    fn substory_named_root_has_its_own_capture_and_baseline() {
+        let mut request = CaptureRequest::new("crate-Button");
+        let root = request.id();
+        request.route = RouteCase::substory("root");
+        assert_ne!(request.id(), root);
+
+        let cases = CaptureMatrix::new()
+            .route(RouteCase::root())
+            .route(RouteCase::substory("root"))
+            .route(RouteCase::substory("%72oot"))
+            .output_dir("captures")
+            .expand(&descriptors())
+            .unwrap();
+        let store = crate::BaselineStore::new("baselines");
+        assert_eq!(cases.len(), 3);
+        for (index, case) in cases.iter().enumerate() {
+            for other in &cases[..index] {
+                assert_ne!(case.route_id, other.route_id);
+                assert_ne!(case.output_path, other.output_path);
+                assert_ne!(store.path_for(&case.id), store.path_for(&other.id));
+            }
+        }
     }
 
     #[test]

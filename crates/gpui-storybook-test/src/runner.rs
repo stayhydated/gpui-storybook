@@ -35,6 +35,10 @@ impl HeadlessStoryRunner {
     }
 
     /// Captures one request and applies an explicit visual baseline policy.
+    ///
+    /// Both checks and updates require a store. If supplied, the output path
+    /// must be distinct from the accepted PNG during a check. An update can
+    /// target the accepted PNG directly through the store's staged replacement.
     pub fn capture_with_baseline(
         &self,
         request: CaptureRequest,
@@ -140,7 +144,6 @@ impl HeadlessStoryRunner {
         let configurator = self.config.case_configurator.clone();
         let route_capture = self.config.route_capture.clone();
         let section = descriptor.metadata.section.clone();
-        let controls = case.controls.values.clone();
         let case_for_window = case.clone();
         let viewport = size(
             px(case.viewport.width as f32),
@@ -160,7 +163,12 @@ impl HeadlessStoryRunner {
                 });
 
                 apply_builtin_theme(&case_for_window.theme, window, app);
-                if let Err(error) = apply_controls_to_story(&story, &controls, app) {
+                if let Err(error) = apply_controls_to_story(
+                    &story,
+                    &case_for_window.story_key,
+                    &case_for_window.controls.values,
+                    app,
+                ) {
                     *setup_error_for_window.borrow_mut() = Some(error);
                 }
 
@@ -201,6 +209,34 @@ impl HeadlessStoryRunner {
         baseline_store: Option<&BaselineStore>,
         baseline_policy: BaselinePolicy,
     ) -> Result<CaptureReport, StorybookTestError> {
+        let store = || baseline_store.ok_or(StorybookTestError::BaselineStoreRequired);
+        let output_is_baseline = match &baseline_policy {
+            BaselinePolicy::Ignore => false,
+            BaselinePolicy::Check { tolerance } => {
+                let path = store()?.path_for(&case.id);
+                tolerance.validate()?;
+                if let Some(output) = &case.output_path
+                    && output_aliases_baseline(output, &path)?
+                {
+                    return Err(StorybookTestError::InvalidCase {
+                        field: "output_path".to_owned(),
+                        message: format!(
+                            "capture output would overwrite baseline {}",
+                            path.display()
+                        ),
+                    });
+                }
+                false
+            },
+            BaselinePolicy::Update => {
+                let path = store()?.path_for(&case.id);
+                match &case.output_path {
+                    Some(output) => output_aliases_baseline(output, &path)?,
+                    None => false,
+                }
+            },
+        };
+
         let performance_options = case.performance.clone();
         let settle_frames = effective_settle_frames(
             case.settle_frames,
@@ -211,7 +247,9 @@ impl HeadlessStoryRunner {
         story.settle(settle_frames)?;
         let image = story.capture_image()?;
         let output_path = case.output_path.clone();
-        if let Some(path) = &output_path {
+        if let Some(path) = &output_path
+            && !output_is_baseline
+        {
             write_png(path, &image)?;
         }
         let controls = story.control_snapshots()?;
@@ -227,12 +265,18 @@ impl HeadlessStoryRunner {
         let baseline = match baseline_policy {
             BaselinePolicy::Ignore => None,
             BaselinePolicy::Check { tolerance } => {
-                let store = baseline_store.ok_or(StorybookTestError::BaselineStoreRequired)?;
-                Some(store.check(&case.id, &image, tolerance)?)
+                Some(store()?.check(&case.id, &image, tolerance)?)
             },
             BaselinePolicy::Update => {
-                let store = baseline_store.ok_or(StorybookTestError::BaselineStoreRequired)?;
-                Some(store.update(&case.id, &image)?)
+                let updated = store()?.update(&case.id, &image)?;
+                // The atomic rename can leave a separate hard link pointing at the old PNG.
+                if output_is_baseline
+                    && let Some(output) = &output_path
+                    && !output_aliases_baseline(output, &updated.path)?
+                {
+                    write_png(output, &image)?;
+                }
+                Some(updated)
             },
         };
 
