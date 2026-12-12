@@ -5,13 +5,13 @@
 tests, PNG capture, visual baselines, capture matrices, and optional GPUI frame
 budgets without opening the gallery shell.
 
-For the Storybook 0.10 / Kit 0.12 line, add it as a development
+For the Storybook 0.11 / Kit 0.12 line, add it as a development
 dependency. Enable `performance` only when tests need
 GPUI profiler samples and budgets:
 
 ```toml
 [dev-dependencies]
-gpui-storybook-test = { version = "0.10", features = ["performance"] }
+gpui-storybook-test = { version = "0.11", features = ["performance"] }
 ```
 
 Keep the crate that contains the story registrations linked from the test

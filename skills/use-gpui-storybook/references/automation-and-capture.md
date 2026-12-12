@@ -23,8 +23,8 @@ portable captures.
 
 On Linux, install the [Fakeland CLI](https://github.com/zortax/fakeland) and
 Mesa's software drivers (`libgl1-mesa-dri` and `mesa-vulkan-drivers` on Debian
-or Ubuntu). The crates.io release of `gpui-storybook-launch` 0.10.0 uses
-Sway. Install the Fakeland launcher from the root of a current
+or Ubuntu). Use `gpui-storybook-launch` 0.11.0 for Fakeland. Version 0.10.0
+uses Sway. To install from source, run this command from the root of the
 `stayhydated/gpui-storybook` checkout.
 
 ```bash
