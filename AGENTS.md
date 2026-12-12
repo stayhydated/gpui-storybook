@@ -101,7 +101,7 @@ unexecuted or failed checks.
 |---|---|
 | Markdown | `rumdl check` with the edited paths |
 | Repository quality | `just quality` with the versioned CI tools installed and Docker available |
-| Facade features | `bash scripts/check-features.sh <selection>` with `default`, `no-default`, `macros`, `inspector`, `performance`, or `mcp` |
+| Facade features | `bash scripts/check-features.sh <selection>` with `default`, `no-default`, `macros`, `inspector`, `performance`, `capture`, or `mcp` |
 | Publishable packages | `cargo publish --workspace --dry-run --locked` |
 | Dependency policy | `cargo deny --workspace --locked --all-features check advisories sources` |
 | Book or LLM text | `cargo xtask build book` and `cargo xtask build llms-txt` |

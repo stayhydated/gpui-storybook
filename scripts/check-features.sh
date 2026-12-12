@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-selection=${1:?Pass default, no-default, macros, inspector, performance, or mcp}
+selection=${1:?Pass default, no-default, macros, inspector, performance, capture, or mcp}
 dependency='default-features = false'
 api='pub use gpui_storybook::StorybookWindow;'
 case "$selection" in
@@ -19,6 +19,7 @@ case "$selection" in
     api+=' pub use gpui_storybook::StoryInspectorState;'
     ;;
   performance) dependency+=', features = ["performance"]' ;;
+  capture) dependency+=', features = ["capture"]' ;;
   mcp)
     dependency+=', features = ["mcp"]'
     api+=' pub use gpui_storybook::mcp::StorybookMcpServerOptions;'
