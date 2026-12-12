@@ -1,7 +1,7 @@
 //! Typed story controls shared by the workbench and automation surfaces.
 
 use gpui_kit::{App, Entity, Hsla, SharedString};
-use std::{rc::Rc, str::FromStr};
+use std::{collections::BTreeMap, rc::Rc, str::FromStr};
 
 pub use gpui_storybook_automation::{
     ControlBounds, ControlColor, ControlError, ControlKind, ControlSnapshot, ControlSpec,
@@ -83,15 +83,29 @@ impl<S: StoryControls> EntityControlTarget<S> {
     pub fn entity(&self) -> &Entity<S> {
         &self.entity
     }
+}
 
-    fn spec(&self, key: &str) -> Result<&ControlSpec, ControlError> {
-        self.specs
-            .iter()
-            .find(|spec| spec.key == key)
-            .ok_or_else(|| ControlError::UnknownControl {
-                key: key.to_owned(),
-            })
+fn control_spec<'a>(specs: &'a [ControlSpec], key: &str) -> Result<&'a ControlSpec, ControlError> {
+    specs
+        .iter()
+        .find(|spec| spec.key == key)
+        .ok_or_else(|| ControlError::UnknownControl {
+            key: key.to_owned(),
+        })
+}
+
+/// Checks every key and value against the advertised controls before a batch edit.
+///
+/// Field conversions and custom setters may impose additional constraints
+/// that cannot be checked from the specs alone.
+pub fn validate_control_values(
+    specs: &[ControlSpec],
+    values: &BTreeMap<String, ControlValue>,
+) -> Result<(), ControlError> {
+    for (key, value) in values {
+        validate_control_value(control_spec(specs, key)?, value)?;
     }
+    Ok(())
 }
 
 impl<S: StoryControls> ControlTarget for EntityControlTarget<S> {
@@ -100,7 +114,7 @@ impl<S: StoryControls> ControlTarget for EntityControlTarget<S> {
     }
 
     fn value(&self, key: &str, cx: &App) -> Result<ControlValue, ControlError> {
-        self.spec(key)?;
+        control_spec(&self.specs, key)?;
         self.entity.read(cx).control_value(key)
     }
 
@@ -117,7 +131,7 @@ impl<S: StoryControls> ControlTarget for EntityControlTarget<S> {
     }
 
     fn set(&self, key: &str, value: ControlValue, cx: &mut App) -> Result<(), ControlError> {
-        let spec = self.spec(key)?;
+        let spec = control_spec(&self.specs, key)?;
         validate_control_value(spec, &value)?;
         self.entity.update(cx, |story, cx| {
             story.set_control_value(key, value)?;
@@ -127,7 +141,7 @@ impl<S: StoryControls> ControlTarget for EntityControlTarget<S> {
     }
 
     fn reset(&self, key: &str, cx: &mut App) -> Result<(), ControlError> {
-        let spec = self.spec(key)?;
+        let spec = control_spec(&self.specs, key)?;
         // A captured f32 endpoint can widen just outside its declared f64 bound.
         // Restore that exact bound before validation, without relaxing ordinary edits.
         if let ControlValue::Float(value) = spec.default

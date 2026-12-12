@@ -144,7 +144,6 @@ impl HeadlessStoryRunner {
         let configurator = self.config.case_configurator.clone();
         let route_capture = self.config.route_capture.clone();
         let section = descriptor.metadata.section.clone();
-        let controls = case.controls.values.clone();
         let case_for_window = case.clone();
         let viewport = size(
             px(case.viewport.width as f32),
@@ -164,7 +163,12 @@ impl HeadlessStoryRunner {
                 });
 
                 apply_builtin_theme(&case_for_window.theme, window, app);
-                if let Err(error) = apply_controls_to_story(&story, &controls, app) {
+                if let Err(error) = apply_controls_to_story(
+                    &story,
+                    &case_for_window.story_key,
+                    &case_for_window.controls.values,
+                    app,
+                ) {
                     *setup_error_for_window.borrow_mut() = Some(error);
                 }
 

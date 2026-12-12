@@ -806,6 +806,21 @@ fn automation_controls_read_set_and_reset_the_live_entity(cx: &mut App) {
                 .expect("reset response is sent")
                 .expect("control reset succeeds");
             assert_eq!(snapshot.controls[0].value, ControlValue::Boolean(false));
+
+            let controls = BTreeMap::from([
+                ("enabled".to_owned(), ControlValue::Boolean(true)),
+                ("missing".to_owned(), ControlValue::Boolean(true)),
+            ]);
+            gallery.workbench_state.update(cx, |state, cx| {
+                assert!(matches!(
+                    state.apply_controls(&controls, cx),
+                    Err(StorybookAutomationError::ControlOperationFailed { .. })
+                ));
+                assert_eq!(
+                    state.controls_snapshot(cx).unwrap().controls,
+                    snapshot.controls
+                );
+            });
         })
         .expect("gallery should update");
 }

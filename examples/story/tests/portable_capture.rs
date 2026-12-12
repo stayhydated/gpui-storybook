@@ -151,3 +151,35 @@ fn update_without_a_store_does_not_write_output() {
     ));
     assert!(!output.exists());
 }
+
+#[test]
+fn batch_preflight_preserves_live_controls_on_invalid_padding() {
+    use gpui_storybook::{ControlError, ControlValue};
+    use std::collections::BTreeMap;
+
+    let runner = HeadlessStoryRunner::new(
+        RunnerConfig::default().asset_source(Arc::new(gpui_storybook::Assets)),
+    );
+    let mut story = runner.open(CaptureRequest::new(STORY_KEY)).unwrap();
+    let initial = story.control_snapshots().unwrap();
+    let mut controls = BTreeMap::from([
+        ("disabled".to_owned(), ControlValue::Boolean(true)),
+        ("padding".to_owned(), ControlValue::Float(33.0)),
+    ]);
+    assert!(matches!(
+        story.apply_controls(&controls),
+        Err(StorybookTestError::Control(ControlError::RangeViolation { key, .. })) if key == "padding"
+    ));
+    assert_eq!(story.control_snapshots().unwrap(), initial);
+
+    controls.insert("padding".to_owned(), ControlValue::Float(16.0));
+    story.apply_controls(&controls).unwrap();
+    let updated = story.control_snapshots().unwrap();
+    for (key, value) in controls {
+        let control = updated
+            .iter()
+            .find(|control| control.spec.key == key)
+            .unwrap();
+        assert_eq!(control.value, value);
+    }
+}

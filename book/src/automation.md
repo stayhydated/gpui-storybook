@@ -426,6 +426,11 @@ advertised bounds and select options before updating the concrete story entity.
 Call `storybook_reset_control` with a `control_key` to reset one value, or with
 an empty object to reset all active-story controls.
 
+For live captures and interaction steps, Storybook checks the whole control
+map against the declared keys, types, bounds, and options before applying
+edits. A field conversion or custom setter can still reject a value after
+earlier edits have taken effect.
+
 ## Address stories by stable route
 
 A macro-generated base route has this form:

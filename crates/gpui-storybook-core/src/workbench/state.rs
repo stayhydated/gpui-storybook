@@ -290,16 +290,11 @@ impl WorkbenchState {
         })
     }
 
-    pub(crate) fn set_control(
-        &mut self,
-        key: &str,
-        value: ControlValue,
-        cx: &mut Context<Self>,
-    ) -> Result<StoryControlsSnapshot, StorybookAutomationError> {
+    fn control_target(&self, cx: &App) -> Result<Rc<dyn ControlTarget>, StorybookAutomationError> {
         let story = self
             .active_story()
             .ok_or(StorybookAutomationError::NoActiveStory)?;
-        let target = story.read(cx).control_target().ok_or_else(|| {
+        story.read(cx).control_target().ok_or_else(|| {
             StorybookAutomationError::ControlsUnavailable {
                 key: story
                     .read(cx)
@@ -307,7 +302,16 @@ impl WorkbenchState {
                     .unwrap_or_default()
                     .to_owned(),
             }
-        })?;
+        })
+    }
+
+    pub(crate) fn set_control(
+        &mut self,
+        key: &str,
+        value: ControlValue,
+        cx: &mut Context<Self>,
+    ) -> Result<StoryControlsSnapshot, StorybookAutomationError> {
+        let target = self.control_target(cx)?;
         target.set(key, value, cx).map_err(|error| {
             StorybookAutomationError::ControlOperationFailed {
                 message: error.to_string(),
@@ -322,18 +326,7 @@ impl WorkbenchState {
         key: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Result<StoryControlsSnapshot, StorybookAutomationError> {
-        let story = self
-            .active_story()
-            .ok_or(StorybookAutomationError::NoActiveStory)?;
-        let target = story.read(cx).control_target().ok_or_else(|| {
-            StorybookAutomationError::ControlsUnavailable {
-                key: story
-                    .read(cx)
-                    .story_key_label()
-                    .unwrap_or_default()
-                    .to_owned(),
-            }
-        })?;
+        let target = self.control_target(cx)?;
         let result = if let Some(key) = key {
             target.reset(key, cx)
         } else {
@@ -351,6 +344,15 @@ impl WorkbenchState {
         controls: &BTreeMap<String, ControlValue>,
         cx: &mut Context<Self>,
     ) -> Result<(), StorybookAutomationError> {
+        if controls.is_empty() {
+            return Ok(());
+        }
+        let target = self.control_target(cx)?;
+        crate::controls::validate_control_values(target.specs(), controls).map_err(|error| {
+            StorybookAutomationError::ControlOperationFailed {
+                message: error.to_string(),
+            }
+        })?;
         for (key, value) in controls {
             self.set_control(key, value.clone(), cx)?;
         }
