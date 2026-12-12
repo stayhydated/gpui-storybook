@@ -292,7 +292,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        selection: [default, no-default, macros, inspector, performance, mcp]
+        selection: [default, no-default, macros, inspector, performance, capture, mcp]
     steps:
       - uses: actions/checkout@v7
         with:
