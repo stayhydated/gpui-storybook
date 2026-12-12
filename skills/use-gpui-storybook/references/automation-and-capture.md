@@ -299,9 +299,10 @@ named language matrix axis must have a case configurator. Allow the typed
 configuration error to fail the case instead of recording a misleading label.
 
 Build deterministic matrices from route, viewport, canvas background, theme,
-language, and named control axes. Keep baseline policy explicit: use `Check`
-in verification, and expose `Update` only through a deliberate acceptance
-workflow. Supply a `BaselineStore` for either policy and keep check outputs
+language, and named control axes. Use `runner.check_baselines(&store, tolerance)`
+for verification and reserve `runner.update_baselines(&store)` for deliberate
+acceptance. Reuse the resulting `BaselineRun` for `capture` and `run_matrix`.
+Check `MatrixReport::passed` even if the call succeeds. Keep check outputs
 separate from accepted PNGs. With the `performance` feature, require enough
 native GPUI profiler samples before enforcing draw or dirty-to-present p95
 and maximum budgets.

@@ -71,7 +71,7 @@ This matrix captures one story at two viewports in light and dark presentation:
 
 ```rust,no_run
 use gpui_storybook_test::{
-    BaselinePolicy, BaselineStore, BaselineTolerance, CaptureMatrix,
+    BaselineStore, BaselineTolerance, CaptureMatrix,
     HeadlessStoryRunner, PresentationCase, ViewportCase,
 };
 
@@ -85,11 +85,8 @@ let matrix = CaptureMatrix::new()
     .output_dir("target/storybook/actual");
 let baselines = BaselineStore::new("tests/storybook-baselines");
 
-let report = runner.run_matrix(
-    &matrix,
-    Some(&baselines),
-    BaselinePolicy::check(BaselineTolerance::exact()),
-)?;
+let checks = runner.check_baselines(&baselines, BaselineTolerance::exact());
+let report = checks.run_matrix(&matrix)?;
 assert!(report.passed, "{report:#?}");
 # Ok::<(), gpui_storybook_test::StorybookTestError>(())
 ```
@@ -103,19 +100,22 @@ cropping without requiring a matching core capture-region entry.
 
 ## Keep baseline updates intentional
 
-Baseline policy is always explicit:
+`check_baselines` and `update_baselines` return a `BaselineRun` that borrows
+the runner and a required `BaselineStore`. Rust rejects a missing store at
+compile time. Reuse the run for `capture(request)` and `run_matrix(&matrix)`.
 
-- `BaselinePolicy::Ignore` captures without reading or writing baselines.
-- `BaselinePolicy::Check` compares dimensions and pixel metrics using a typed
-  tolerance. Missing and mismatched images remain report outcomes.
-- `BaselinePolicy::Update` creates or replaces the accepted PNG. Use it only in
-  an intentional baseline-update command, never as a CI fallback.
+- `runner.check_baselines(&store, tolerance)` prepares a run that compares
+  dimensions and pixel metrics. Keep actual output separate from the accepted
+  PNG. Missing and mismatched images remain report outcomes.
+- `runner.update_baselines(&store)` prepares an explicit acceptance run.
+  Never use it as a CI fallback. The store stages each replacement so an
+  encoding failure leaves the accepted PNG intact, even when both paths name
+  the same file.
 
-Pass a `BaselineStore` for both checks and updates. The runner validates the
-policy before opening the story or writing any output. During a check, keep
-the actual PNG separate from the accepted PNG. During an update, both paths
-can name the same file. The store stages the new PNG so an encoding failure
-leaves the accepted image intact.
+If you load a `BaselinePolicy` from configuration, you can still pass it to
+`runner.capture_with_baseline` or `runner.run_matrix` with an optional store.
+`Ignore` skips baseline reads and writes. Passing `None` for `Check` or
+`Update` fails before rendering each case.
 
 A matrix keeps running after a case failure and records typed failure data for
 every case. Fail the enclosing test or command when `MatrixReport::passed` is

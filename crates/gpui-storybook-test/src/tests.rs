@@ -50,6 +50,31 @@ fn custom_substory_capture_owns_route_verification() {
 }
 
 #[test]
+fn baseline_policy_keeps_its_serialized_actions() {
+    use serde_json::json;
+
+    let check = json!({
+        "action": "check",
+        "tolerance": {
+            "per_channel_tolerance": 0,
+            "max_different_pixels": 0,
+            "max_mean_absolute_error": 0.0
+        }
+    });
+    for (policy, value) in [
+        (BaselinePolicy::Ignore, json!({"action": "ignore"})),
+        (BaselinePolicy::check(BaselineTolerance::exact()), check),
+        (BaselinePolicy::Update, json!({"action": "update"})),
+    ] {
+        assert_eq!(serde_json::to_value(&policy).unwrap(), value);
+        assert_eq!(
+            serde_json::from_value::<BaselinePolicy>(value).unwrap(),
+            policy
+        );
+    }
+}
+
+#[test]
 fn invalid_baseline_configuration_fails_before_opening_the_story() {
     let runner = HeadlessStoryRunner::default();
     let request = CaptureRequest::new("unregistered");
@@ -61,18 +86,27 @@ fn invalid_baseline_configuration_fails_before_opening_the_story() {
         ));
     }
 
-    let invalid = BaselinePolicy::check(BaselineTolerance {
+    let invalid = BaselineTolerance {
         max_mean_absolute_error: f64::NAN,
         ..BaselineTolerance::exact()
-    });
+    };
     let directory = tempfile::tempdir().unwrap();
     let store = BaselineStore::new(directory.path());
-    assert!(matches!(
-        runner.capture_with_baseline(request, Some(&store), invalid),
-        Err(StorybookTestError::Baseline(
-            BaselineError::InvalidTolerance { .. }
-        ))
-    ));
+    for result in [
+        runner.capture_with_baseline(
+            request.clone(),
+            Some(&store),
+            BaselinePolicy::check(invalid),
+        ),
+        runner.check_baselines(&store, invalid).capture(request),
+    ] {
+        assert!(matches!(
+            result,
+            Err(StorybookTestError::Baseline(
+                BaselineError::InvalidTolerance { .. }
+            ))
+        ));
+    }
 }
 
 #[test]

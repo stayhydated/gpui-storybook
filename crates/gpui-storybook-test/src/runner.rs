@@ -7,6 +7,48 @@ pub struct HeadlessStoryRunner {
     config: RunnerConfig,
 }
 
+/// A runner bound to a baseline store and a check or update policy.
+///
+/// Reuse the same run for single captures and matrices. Each case still gets
+/// a fresh story context. Creating the run performs no I/O.
+///
+/// ```no_run
+/// use gpui_storybook_test::{
+///     BaselineStore, BaselineTolerance, CaptureMatrix, CaptureRequest, HeadlessStoryRunner,
+/// };
+///
+/// let runner = HeadlessStoryRunner::default();
+/// let store = BaselineStore::new("tests/baselines");
+/// let checks = runner.check_baselines(&store, BaselineTolerance::exact());
+/// let capture = checks.capture(CaptureRequest::new("my-stories-ButtonStory"))?;
+/// assert!(capture.visual_match());
+/// let report = checks.run_matrix(&CaptureMatrix::new().story("my-stories-MenuStory"))?;
+/// assert!(report.passed, "{report:#?}");
+/// # Ok::<(), gpui_storybook_test::StorybookTestError>(())
+/// ```
+#[derive(Clone, Debug)]
+#[must_use = "call capture or run_matrix to execute the baseline run"]
+pub struct BaselineRun<'a> {
+    runner: &'a HeadlessStoryRunner,
+    store: &'a BaselineStore,
+    policy: BaselinePolicy,
+}
+
+impl BaselineRun<'_> {
+    /// Captures one request using the bound store and policy.
+    pub fn capture(&self, request: CaptureRequest) -> Result<CaptureReport, StorybookTestError> {
+        self.runner
+            .capture_with_baseline(request, Some(self.store), self.policy.clone())
+    }
+
+    /// Executes a matrix and retains per-case failures in the report.
+    /// Check [`MatrixReport::passed`] even when the call returns `Ok`.
+    pub fn run_matrix(&self, matrix: &CaptureMatrix) -> Result<MatrixReport, StorybookTestError> {
+        self.runner
+            .run_matrix(matrix, Some(self.store), self.policy.clone())
+    }
+}
+
 impl HeadlessStoryRunner {
     /// Creates a runner with the default text fallback and settle count.
     pub fn new(config: RunnerConfig) -> Self {
@@ -34,11 +76,49 @@ impl HeadlessStoryRunner {
         self.capture_with_baseline(request, None, BaselinePolicy::Ignore)
     }
 
+    /// Prepares a comparison run. Checks require a store and keep actual
+    /// output separate from accepted PNGs.
+    ///
+    /// ```compile_fail,E0308
+    /// use gpui_storybook_test::{BaselineTolerance, HeadlessStoryRunner};
+    /// let runner = HeadlessStoryRunner::default();
+    /// let _ = runner.check_baselines(None, BaselineTolerance::exact());
+    /// ```
+    pub fn check_baselines<'a>(
+        &'a self,
+        store: &'a BaselineStore,
+        tolerance: BaselineTolerance,
+    ) -> BaselineRun<'a> {
+        BaselineRun {
+            runner: self,
+            store,
+            policy: BaselinePolicy::check(tolerance),
+        }
+    }
+
+    /// Prepares an explicit acceptance run. Each successful capture replaces
+    /// its accepted PNG in the supplied store.
+    ///
+    /// ```compile_fail,E0308
+    /// use gpui_storybook_test::HeadlessStoryRunner;
+    /// let runner = HeadlessStoryRunner::default();
+    /// let _ = runner.update_baselines(None);
+    /// ```
+    pub fn update_baselines<'a>(&'a self, store: &'a BaselineStore) -> BaselineRun<'a> {
+        BaselineRun {
+            runner: self,
+            store,
+            policy: BaselinePolicy::Update,
+        }
+    }
+
     /// Captures one request and applies an explicit visual baseline policy.
     ///
     /// Both checks and updates require a store. If supplied, the output path
     /// must be distinct from the accepted PNG during a check. An update can
     /// target the accepted PNG directly through the store's staged replacement.
+    /// Use [`Self::check_baselines`] or [`Self::update_baselines`] to require
+    /// the store at compile time.
     pub fn capture_with_baseline(
         &self,
         request: CaptureRequest,
@@ -51,6 +131,7 @@ impl HeadlessStoryRunner {
 
     /// Expands and executes a matrix, preserving each case's failure as typed
     /// report data so one bad story does not hide adjacent cases.
+    /// Use [`BaselineRun::run_matrix`] to bind the store before execution.
     pub fn run_matrix(
         &self,
         matrix: &CaptureMatrix,

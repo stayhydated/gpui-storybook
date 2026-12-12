@@ -227,7 +227,7 @@ pub use discovery::{
 pub use error::StorybookTestError;
 pub use portable::PortableStory;
 pub use report::CaptureReport;
-pub use runner::HeadlessStoryRunner;
+pub use runner::{BaselineRun, HeadlessStoryRunner};
 use support::*;
 
 #[cfg(test)]
