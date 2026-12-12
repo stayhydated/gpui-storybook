@@ -50,6 +50,35 @@ fn custom_substory_capture_owns_route_verification() {
 }
 
 #[test]
+fn check_rejects_missing_and_hard_linked_baseline_outputs() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = BaselineStore::new(directory.path());
+    let baseline = store.path_for("button");
+    let mut request = CaptureRequest::new("button");
+    let runner = HeadlessStoryRunner::default();
+    let check = |request| {
+        let result = runner.capture_with_baseline(
+            request,
+            Some(&store),
+            BaselinePolicy::check(BaselineTolerance::exact()),
+        );
+        assert!(
+            matches!(result, Err(StorybookTestError::InvalidCase { field, .. }) if field == "output_path")
+        );
+    };
+    request.case_id = Some("button".into());
+    request.output_path = Some(baseline.clone());
+    check(request.clone());
+    assert!(!baseline.exists());
+
+    store.update("button", &RgbaImage::new(1, 1)).unwrap();
+    let alias = directory.path().join("actual.png");
+    std::fs::hard_link(&baseline, &alias).unwrap();
+    request.output_path = Some(alias);
+    check(request);
+}
+
+#[test]
 fn case_file_name_is_stable_and_safe() {
     assert_eq!(
         case_file_name("crate/Button root"),

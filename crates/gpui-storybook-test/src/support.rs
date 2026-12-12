@@ -19,6 +19,36 @@ pub(super) fn headless_error(error: anyhow::Error) -> StorybookTestError {
     }
 }
 
+pub(super) fn validate_check_output(
+    output: &Path,
+    baseline: &Path,
+) -> Result<(), StorybookTestError> {
+    let output_error = |error: std::io::Error| StorybookTestError::Output {
+        path: output.to_path_buf(),
+        message: error.to_string(),
+    };
+    // File identity also catches hard links. When a file does not exist yet,
+    // compare absolute names so a check cannot create its own missing baseline.
+    let aliases = match same_file::is_same_file(output, baseline) {
+        Ok(same) => same,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            std::path::absolute(output).map_err(output_error)?
+                == std::path::absolute(baseline).map_err(output_error)?
+        },
+        Err(error) => return Err(output_error(error)),
+    };
+    if aliases {
+        return Err(StorybookTestError::InvalidCase {
+            field: "output_path".to_owned(),
+            message: format!(
+                "capture output would overwrite baseline {}",
+                baseline.display()
+            ),
+        });
+    }
+    Ok(())
+}
+
 pub(super) fn write_png(path: &Path, image: &RgbaImage) -> Result<(), StorybookTestError> {
     if let Some(parent) = path
         .parent()
