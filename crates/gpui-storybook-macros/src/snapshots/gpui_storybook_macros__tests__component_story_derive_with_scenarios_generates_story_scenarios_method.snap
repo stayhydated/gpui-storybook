@@ -78,4 +78,5 @@ gpui_storybook::__inventory::submit! {
     ::std::env!("CARGO_MANIFEST_DIR"), ::std::file!(), ::std::line!(),),)
     .with_autodoc(::gpui_storybook::__registry::StoryAutodoc::new("A component story with a reusable scenario.",
     & []))
+    .with_source_preview("/// A component story with a reusable scenario.\n#[storybook(title = \"Button\", scenarios = ButtonChip::scenarios())]\npub struct ButtonChip;\n")
 }

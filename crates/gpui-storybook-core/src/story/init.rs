@@ -21,6 +21,25 @@ pub fn init(cx: &mut App) -> Result<(), es_fluent_manager_embedded::EmbeddedInit
 
     cx.bind_keys([
         KeyBinding::new("/", ToggleSearch, Some("!Input")),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-k"
+            } else {
+                "ctrl-k"
+            },
+            crate::actions::WorkshopCommand(0),
+            Some("StoryGallery"),
+        ),
+        KeyBinding::new(
+            "alt-left",
+            crate::actions::WorkshopCommand(-1),
+            Some("StoryGallery && !Input"),
+        ),
+        KeyBinding::new(
+            "alt-right",
+            crate::actions::WorkshopCommand(1),
+            Some("StoryGallery && !Input"),
+        ),
         KeyBinding::new("f6", crate::actions::CyclePane(false), Some("StoryGallery")),
         KeyBinding::new(
             "shift-f6",

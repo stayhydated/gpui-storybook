@@ -321,7 +321,7 @@ pub(crate) fn render_story_capture(
 }
 
 #[cfg(feature = "capture")]
-fn crop_story_capture_image(
+pub(crate) fn crop_story_capture_image(
     image: image::RgbaImage,
     story: &StorySnapshot,
     window: &Window,

@@ -86,6 +86,11 @@ pub fn launch_storybook(app_cx: &mut App) {
                             if story.read(cx).story_name_label() == Some("ButtonStory") {
                                 story.update(cx, |item, _| {
                                     item.set_tags(["input", "buttons"]);
+                                    item.show_control_when(
+                                        "density",
+                                        "compact",
+                                        gpui_storybook::ControlValue::Boolean(false),
+                                    );
                                     item.set_example_code(
                                         r#"Button::new("save").primary().label("Save")"#,
                                     );

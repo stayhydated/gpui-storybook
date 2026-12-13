@@ -105,6 +105,7 @@ pub(super) fn component_story_impl(input: TokenStream2) -> TokenStream2 {
         &struct_name_str,
         args.section.as_ref(),
         autodoc,
+        quote!(#input),
     );
 
     quote! {

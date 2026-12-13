@@ -21,6 +21,8 @@
 //! that makes duplicate generated keys in the same package fail to build. Rustdoc
 //! comments and static control shape metadata are captured for the static
 //! catalog; localized titles and runtime defaults remain live-story values.
+//! Both registration styles embed the formatted Rust declaration in the
+//! executable for Docs and MCP, unless replaced for display by an example.
 //! Both registration styles defer scenario discovery until a host prepares
 //! an instance. A portable recorder can inspect the scenario's presentation
 //! before creating the window, without building a throwaway view.

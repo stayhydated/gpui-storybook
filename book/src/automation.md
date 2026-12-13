@@ -36,6 +36,14 @@ where available. For story-only video use [portable recording](portable_testing.
 
 ## Choose a renderer
 
+For native Wayland readback on Linux with the standalone GPUI 0.3.0 pins, run
+`python3 scripts/wayland-readback.py` in the repository after fetching the
+locked dependencies. It prepares an isolated example workspace in
+`target/wayland-readback`, enables the platform test hook, and renders a second
+texture with the native WGPU device and glyph atlas. Use the printed executable
+with `GPUI_STORYBOOK_HEADLESS=0` for MCP or `GPUI_KIT_DRIVER=stdin` for Kit.
+This opt-in build does not patch the registry cache or the normal workspace.
+
 Launch the application with `gpui_storybook::run_storybook`. For MCP stdio
 or a startup PNG it uses a live offscreen WGPU gallery on Linux and a native
 window on Windows (DirectX) or macOS (Metal). Set `GPUI_STORYBOOK_HEADLESS=1`
@@ -153,6 +161,10 @@ not need a startup polling loop.
 |---|---|
 | `storybook_list_stories` | List registered stories and stable route metadata |
 | `storybook_read_docs` | Search enabled registrations, Rustdocs, examples, tags and control definitions |
+| `storybook_affected` | Map `changed_files` to packages and transitive dependents via Cargo; interaction gate required |
+| `storybook_watch` | Read selection and test progress after a cursor; interaction gate required |
+| `storybook_workshop` | Record, replay, trace Tab order or step through scenarios; interaction gate required |
+| `storybook_compare` | Compare local PNGs and optionally write a new diff file; interaction gate required |
 | `storybook_inspect_story` | Show Canvas and report rendered sections, callback history and Kit findings; interaction gate required |
 | `storybook_run_suite` | Run every declared scenario, optionally restricted to `story_keys`; interaction gate required |
 | `storybook_get_story` | Inspect one story or substory route |
@@ -194,7 +206,7 @@ descriptions and Rustdocs. Use workspace-relative paths from your change list:
 Paths match the registration file or an explicit `set_dependencies` entry.
 No Rust dependency graph is inferred. Look up concrete keys in
 `stories[].story.key`. Pass those keys as `story_keys` to `storybook_run_suite`.
-An empty array runs nothing; omitting the field runs the full enabled catalog.
+An empty suite returns an error; omitting the field runs the enabled catalog.
 The suite validates requests before dispatch, runs cases in catalog order
 under a single lease, and reports `passed`, `failed` and `results`. Inspect
 each failure and its `steps_dispatched` before deciding what to do next.
@@ -203,7 +215,65 @@ each failure and its `steps_dispatched` before deciding what to do next.
 It returns `sections`, explicit `events`, `observation_enabled`, a count of
 visible widgets and `findings`. Use the `driver` feature for Kit observations.
 The report checks names and small hit targets on observed widgets; it cannot
-establish full accessibility compliance.
+establish full accessibility compliance. Theme contrast ratios compare
+foreground/background token pairs at a 4.5:1 normal-text threshold, not sampled
+glyphs. Run `{"request":{"action":"check_keyboard"}}` through
+`storybook_workshop` for a bounded pass over native tab stops. Inspect again
+after `keyboard_checked` becomes true. Names in `focus_order` cover observed
+story widgets only. The probe restores the previous focus.
+
+### Interactive tools
+
+`storybook_affected` accepts `{"changed_files":["crates/widgets/src/lib.rs"]}`.
+Run from the workspace root with Cargo and the locked dependency graph
+available offline. It includes entire changed packages and their transitive
+dependents. Root manifest and lock changes select all stories. Use
+`storybook_read_docs` instead for exact source and declared dependencies.
+
+`storybook_workshop` takes a `request` object. Choose `action` from:
+
+- `start_recording` with `name`, `stop_recording`, `read_recording` or
+  `replay_recording`. The response includes a JSON `recording` and `rust`
+  expression. Use human input or the independent Kit socket while recording.
+- `debug` with `scenario_key` on the selected root. Wait for `status` to be
+  `paused`, then use `step`, `resume` or `stop`. Read `status` again to inspect
+  `paused_at` (zero-based) and errors. A command acknowledgement does not mean
+  the scenario passed.
+- `check_keyboard` with the driver feature.
+
+Subscribe with `storybook_watch` by passing `after` equal to the last returned
+`cursor` and `timeout_ms` up to 30000. Omit both for immediate recent history.
+The last 256 events are retained. When `missed` is true, rediscover selection
+and debugger status. Never replay input just because an event was missed.
+
+`storybook_compare` takes `expected_path`, `actual_path`, optional new
+`diff_path`, `tolerance` (absolute channel delta) and `max_different_pixels`.
+Check `passed` in the reply. Different dimensions always fail. Inputs are local
+PNGs up to 16 megapixels each. A diff is only created for equal dimensions.
+
+### Standalone CLI and CI
+
+```sh
+cargo build --locked --all-features -p gpui-storybook-cli -p gpui-storybook-example-story
+host=target/debug/gpui-storybook-example-story
+target/debug/gpui-storybook --host "$host" list
+target/debug/gpui-storybook --host "$host" --artifacts target/results test
+target/debug/gpui-storybook --host "$host" review target/review --baselines baselines/linux
+```
+
+The CLI starts an interaction-enabled application per command. `record-inputs`
+uses a native window and writes JSON and a Rust expression. `record` exports
+MP4. `review` writes PNGs plus Markdown and JSON into an empty directory;
+`--strict` exits unsuccessfully on changed or missing references. The Linux CI
+job publishes the report and test artifacts. On pull requests it can render a
+compatible base revision when there are no stored references.
+
+`--artifacts DIR` sets `GPUI_STORYBOOK_ARTIFACTS` for the child process.
+Executor failures save `failure.json` with the original request, control
+snapshot, presentation, dimensions, callback events and failure progress.
+`failure.png` is included when readback is supported and the route is still
+rendered. Inspect `screenshot_error` otherwise. Treat bundles as application
+data. Reproduction requires an explicit new run.
 
 ## Run a declared scenario
 

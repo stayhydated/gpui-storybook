@@ -2,6 +2,45 @@ use super::*;
 use std::borrow::Borrow;
 
 impl Gallery {
+    /// Validate the destination's controls before changing selection or running
+    /// activation hooks. The root may be a grouped concrete variant.
+    pub(super) fn preflight(
+        &self,
+        request: &crate::automation::StoryInteractionRequest,
+        cx: &App,
+    ) -> Result<(), StorybookAutomationError> {
+        let destination = match request.story_key.as_deref() {
+            Some(route) => {
+                let key = capture_route_story_key(route);
+                self.stories
+                    .iter()
+                    .flat_map(|s| std::iter::once(s).chain(s.read(cx).variants.iter()))
+                    .find(|item| item.read(cx).story_key_label() == Some(key))
+                    .cloned()
+                    .ok_or_else(|| StorybookAutomationError::StoryNotFound { key: route.into() })?
+            },
+            None => self
+                .workbench_state
+                .read(cx)
+                .active_story()
+                .ok_or(StorybookAutomationError::NoActiveStory)?,
+        };
+        if !request.controls.is_empty() {
+            let story = destination.read(cx);
+            let target = story.control_target().ok_or_else(|| {
+                StorybookAutomationError::ControlsUnavailable {
+                    key: story.story_key_label().unwrap_or_default().into(),
+                }
+            })?;
+            crate::controls::validate_control_values(target.specs(), &request.controls).map_err(
+                |e| StorybookAutomationError::ControlOperationFailed {
+                    message: e.to_string(),
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     pub(super) fn sync_story_activation(&mut self, window: &mut Window, cx: &mut App) {
         use gpui_kit::component::dock::BasePanel as _;
 

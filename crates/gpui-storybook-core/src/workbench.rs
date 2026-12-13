@@ -45,6 +45,7 @@ mod controls;
 mod inspect;
 mod panel;
 mod performance;
+mod recorder;
 mod render;
 mod scenarios;
 mod state;
@@ -69,7 +70,7 @@ pub struct StoryWorkbench {
     state: Entity<WorkbenchState>,
     variant_select: Entity<SelectState<Vec<StoryVariantOption>>>,
     variant_options: Vec<StoryVariantOption>,
-    selected_tab: WorkbenchTab,
+    pub(crate) selected_tab: WorkbenchTab,
     category: Option<String>,
     tab_scroll_handle: ScrollHandle,
     editor_story: Option<(EntityId, u64)>,
@@ -84,6 +85,8 @@ pub struct StoryWorkbench {
     theme_subscriptions: Vec<Subscription>,
     scenario_run: Option<ScenarioRunState>,
     suite_running: bool,
+    pub(crate) history: Vec<String>,
+    recorder: recorder::Recorder,
     paused: Option<(
         usize,
         gpui_storybook_automation_gpui::interaction::StepContinuation,
@@ -91,10 +94,12 @@ pub struct StoryWorkbench {
     suite: Option<crate::automation::StorySuiteReport>,
     #[cfg(feature = "capture")]
     review: visual::Review,
+    #[cfg(feature = "capture")]
+    wipe: Entity<SliderState>,
     last_error: Option<SharedString>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 enum WorkbenchLayout {
     Standalone,
     Compact,

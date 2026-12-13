@@ -22,6 +22,27 @@ fn sample_story(key: &str, title: &str) -> StorySnapshot {
 }
 
 #[test]
+fn workshop_events_are_bounded_and_cursor_loss_is_explicit() {
+    let host = StorybookAutomation::new();
+    for i in 0..300 {
+        host.publish("step", None, i.to_string());
+    }
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let updates = host.changes(0, 0).await;
+        assert!(updates.missed);
+        assert_eq!(updates.events.len(), 256);
+        assert_eq!(updates.cursor, 300);
+        assert!(!host.changes(299, 0).await.missed);
+        assert!(host.changes(300, 1).await.events.is_empty());
+        assert!(host.run_suite(None).await.is_err());
+    });
+}
+
+#[test]
 fn story_routes_resolve_substory_capture_ids() {
     let automation =
         StorybookAutomation::with_stories(vec![sample_story("crate-ButtonStory", "Button")]);

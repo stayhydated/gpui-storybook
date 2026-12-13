@@ -11,6 +11,7 @@ metadata. Invalidate window regions before replacing a surface.
 `rendered_sections` lists section keys from the last root prepaint. Interactive
 hosts can install a `StepHook` on a prepared interaction. Each pause transfers
 one continuation holding the operation lease; step, continue or stop it once.
+`on_step` reports each step just before dispatch, independently of pauses.
 With `driver`, matching Kit IDs and bounds enrich explicit targets with
 observed state. Hidden or disabled matches reject clicks. The `PointerDrag`
 capability enables Kit's primary-button drag between validated route points.

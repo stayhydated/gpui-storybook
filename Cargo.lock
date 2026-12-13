@@ -4696,6 +4696,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-storybook-cli"
+version = "0.11.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "clap",
+ "serde_json",
+]
+
+[[package]]
 name = "gpui-storybook-core"
 version = "0.11.0"
 dependencies = [
@@ -4730,6 +4740,7 @@ dependencies = [
  "tracing",
  "unic-langid",
  "url",
+ "web-time",
 ]
 
 [[package]]
@@ -4799,6 +4810,7 @@ dependencies = [
  "frame-capture",
  "gpui-storybook-automation",
  "gpui-storybook-core",
+ "image",
  "rmcp",
  "schemars",
  "serde",

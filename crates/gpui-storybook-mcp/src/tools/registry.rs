@@ -264,6 +264,113 @@ pub fn register_tools_with_options(
     }
 
     if options.interaction_enabled() {
+        if capabilities.contains(AutomationCapability::Documentation) {
+            let host = automation.clone();
+            let tool_def = tool::<affected::AffectedInput>(
+                TOOL_AFFECTED,
+                "Affected stories",
+                "Conservatively find affected stories via the host workspace's locked offline Cargo graph and declared file associations.",
+                serialize_schema::<DocsOutput>(),
+                ToolHints::read_only(),
+            )?;
+            tools.add_typed_tool_async(tool_def, move |input| {
+                let host = host.clone();
+                async move {
+                    if let Err(error) = await_automation_startup(host.as_ref()).await {
+                        return automation_tool_error(error);
+                    }
+                    let docs = match host.documentation().await {
+                        Ok(docs) => docs,
+                        Err(e) => return automation_tool_error(e),
+                    };
+                    match tokio::task::spawn_blocking(move || {
+                        affected::affected(docs, input.changed_files)
+                    })
+                    .await
+                    .map_err(|e| e.to_string())
+                    .and_then(|value| value)
+                    {
+                        Ok(result) => tool_structured_result(json!(result)),
+                        Err(message) => {
+                            automation_tool_error(StorybookAutomationError::HostNotReady {
+                                message,
+                            })
+                        },
+                    }
+                }
+            })?;
+        }
+        if capabilities.contains(AutomationCapability::StoryCapture) {
+            let compare = tool::<CompareInput>(
+                TOOL_COMPARE,
+                "Compare PNGs",
+                "Compare two local PNGs. Check passed; different sizes always fail. Optional diff_path must be new.",
+                serialize_schema::<crate::PixelReport>(),
+                ToolHints::mutation(false, false),
+            )?;
+            tools.add_typed_tool_async(compare, move |input| async move {
+                match tokio::task::spawn_blocking(move || input.compare())
+                    .await
+                    .map_err(|e| e.to_string())
+                    .and_then(|r| r)
+                {
+                    Ok(report) => tool_structured_result(json!(report)),
+                    Err(message) => {
+                        automation_tool_error(StorybookAutomationError::InvalidCaptureRequest {
+                            message,
+                        })
+                    },
+                }
+            })?;
+        }
+        if capabilities.contains(AutomationCapability::Workshop) {
+            let host = automation.clone();
+            let tool_def = tool::<WorkshopInput>(
+                TOOL_WORKSHOP,
+                "Workshop",
+                "Control scenario debugging or record and export story interactions.",
+                serialize_schema::<crate::WorkshopSnapshot>(),
+                ToolHints::interaction(),
+            )?;
+            tools.add_typed_tool_async(tool_def, move |input| {
+                let host = host.clone();
+                async move {
+                    if let Err(err) = await_automation_startup(host.as_ref()).await {
+                        return automation_tool_error(err);
+                    }
+                    match host.workshop(input.request.into_inner()).await {
+                        Ok(snapshot) => tool_structured_result(json!(snapshot)),
+                        Err(error) => interaction_automation_tool_error(error),
+                    }
+                }
+            })?;
+            let host = automation.clone();
+            let watch = tool::<WatchInput>(
+                TOOL_WATCH,
+                "Watch changes",
+                "Read selection and scenario events after a cursor with a bounded wait.",
+                serialize_schema::<crate::WorkshopUpdates>(),
+                ToolHints::read_only(),
+            )?;
+            tools.add_typed_tool_async(watch, move |input| {
+                let host = host.clone();
+                async move {
+                    if let Err(err) = await_automation_startup(host.as_ref()).await {
+                        return automation_tool_error(err);
+                    }
+                    match host
+                        .updates(
+                            input.after.unwrap_or_default(),
+                            input.timeout_ms.unwrap_or_default(),
+                        )
+                        .await
+                    {
+                        Ok(events) => tool_structured_result(json!(events)),
+                        Err(error) => automation_tool_error(error),
+                    }
+                }
+            })?;
+        }
         if capabilities.contains(AutomationCapability::StoryInspection) {
             let host = automation.clone();
             let inspect = tool::<EmptyInput>(

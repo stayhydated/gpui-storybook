@@ -15,6 +15,8 @@ Hosts can advertise `PointerDrag` with `Pointer` and `ScenarioRecording` with
 `Documentation`, `StoryInspection` and `ScenarioSuite` expose independent
 catalog, rendered-widget and batch-test contracts. Check the suite's `failed`
 count even when the backend completed successfully.
+`Workshop` supports input recording, debugging and cursor-based updates.
+`compare_pixels` returns RGBA difference metrics and a highlight map.
 
 The gallery backend lives in `gpui-storybook-core`; desktop clients serve
 it through `gpui-storybook-mcp`.

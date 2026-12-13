@@ -99,6 +99,70 @@ pub(crate) struct SuiteInput {
     pub(crate) story_keys: Option<Vec<String>>,
 }
 
+#[derive(Clone, Debug, component_shape_mcp::McpToolInput)]
+pub(crate) struct WorkshopInput {
+    /// One debugger or recording command. Start on the selected root story.
+    pub(crate) request: SchemarsValue<gpui_storybook_automation::WorkshopRequest>,
+}
+
+#[derive(Clone, Debug, component_shape_mcp::McpToolInput)]
+pub(crate) struct WatchInput {
+    /// Last consumed event cursor. Omit to read recent events.
+    pub(crate) after: Option<u64>,
+    /// Wait for changes for up to 30000 milliseconds. Defaults to an immediate read.
+    pub(crate) timeout_ms: Option<u32>,
+}
+
+#[derive(Clone, Debug, component_shape_mcp::McpToolInput)]
+pub(crate) struct CompareInput {
+    /// Reference PNG on the host.
+    pub(crate) expected_path: PathBuf,
+    /// Candidate PNG on the host.
+    pub(crate) actual_path: PathBuf,
+    /// New PNG to write when dimensions match. Never overwrites an existing file.
+    pub(crate) diff_path: Option<PathBuf>,
+    pub(crate) tolerance: Option<u8>,
+    pub(crate) max_different_pixels: Option<u64>,
+}
+
+impl CompareInput {
+    pub(crate) fn compare(self) -> Result<crate::PixelReport, String> {
+        let load = |path: &std::path::Path| -> Result<image::RgbaImage, String> {
+            let (w, h) = image::image_dimensions(path).map_err(|e| e.to_string())?;
+            if u64::from(w) * u64::from(h) > 16_777_216 {
+                return Err("Image too large".into());
+            }
+            let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+            image::ImageReader::with_format(std::io::BufReader::new(file), image::ImageFormat::Png)
+                .decode()
+                .map(|img| img.into_rgba8())
+                .map_err(|e| e.to_string())
+        };
+        let expected = load(&self.expected_path)?;
+        let actual = load(&self.actual_path)?;
+        let (report, data) = crate::compare_pixels(
+            (&expected, expected.dimensions().into()),
+            (&actual, actual.dimensions().into()),
+            self.tolerance.unwrap_or_default(),
+            self.max_different_pixels.unwrap_or_default(),
+        )
+        .ok_or("Invalid image dimensions")?;
+        if let Some(path) = self.diff_path
+            && !data.is_empty()
+        {
+            if path.extension().and_then(|e| e.to_str()) != Some("png") {
+                return Err("diff_path must end in .png".into());
+            }
+            let mut file = std::fs::File::create_new(&path).map_err(|e| e.to_string())?;
+            image::RgbaImage::from_raw(actual.width(), actual.height(), data)
+                .ok_or("Invalid diff dimensions")?
+                .write_to(&mut file, image::ImageFormat::Png)
+                .map_err(|e| e.to_string())?;
+        }
+        Ok(report)
+    }
+}
+
 #[derive(JsonSchema, Serialize)]
 #[schemars(deny_unknown_fields)]
 pub(crate) struct ListScenariosOutput {

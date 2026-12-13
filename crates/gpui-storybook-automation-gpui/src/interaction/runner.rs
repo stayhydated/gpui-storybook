@@ -15,6 +15,8 @@ pub type StepHook = Rc<dyn Fn(usize, StepContinuation, &mut Window, &mut App)>;
 /// the client drops its response receiver.
 #[derive(bon::Builder)]
 pub struct PreparedStoryInteraction<Lease: 'static> {
+    /// Observes the zero-based index just before dispatch, including waits.
+    pub(crate) on_step: Option<Rc<dyn Fn(usize)>>,
     pub(crate) step_hook: Option<StepHook>,
     pub(crate) provider: Rc<dyn InteractionCaptureProvider>,
     pub(crate) request_id: u64,
@@ -148,6 +150,7 @@ fn prepare_interaction_route<Lease: 'static>(
 }
 
 pub(super) struct InteractionRunner<Lease: 'static> {
+    pub(super) on_step: Option<Rc<dyn Fn(usize)>>,
     pub(super) step_hook: Option<StepHook>,
     pub(super) provider: Rc<dyn InteractionCaptureProvider>,
     pub(super) request_id: u64,
@@ -204,6 +207,7 @@ fn start_interaction_runner<Lease: 'static>(
 
     run_interaction(
         InteractionRunner {
+            on_step: interaction.on_step,
             step_hook: interaction.step_hook,
             provider: interaction.provider,
             request_id: interaction.request_id,
@@ -449,6 +453,9 @@ fn run_until_break<Lease: 'static>(
         }
         released = false;
         let (step_index, step) = runner.steps.pop_front().unwrap();
+        if let Some(notify) = &runner.on_step {
+            notify(step_index);
+        }
         let step = match step {
             PreparedInteractionStep::WaitFrames(count) => {
                 schedule_wait_frames(runner, step_index, count, window);

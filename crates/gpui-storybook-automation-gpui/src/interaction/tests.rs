@@ -465,6 +465,7 @@ async fn postcondition_retries_a_missing_value_until_it_is_rendered(
         cx.update_window(window.into(), |_, window, _| {
             schedule_postcondition_check(
                 InteractionRunner {
+                    on_step: None,
                     step_hook: None,
                     request_id: 12,
                     story: interaction_story_snapshot(),
@@ -542,6 +543,7 @@ async fn postcondition_timeout_preserves_dispatched_progress(cx: &mut gpui_kit::
         cx.update_window(window.into(), |_, window, _| {
             schedule_postcondition_check(
                 InteractionRunner {
+                    on_step: None,
                     step_hook: None,
                     request_id: 13,
                     story: interaction_story_snapshot(),

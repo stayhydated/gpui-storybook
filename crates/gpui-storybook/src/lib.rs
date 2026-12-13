@@ -101,6 +101,7 @@ use std::{
 use std::path::Path;
 
 pub mod preferences;
+pub use gpui_storybook_preferences::{WorkspaceLayout, WorkspacePreferences};
 pub use preferences::{
     ColorSchemeResolution, ColorSchemeSource, ConsumerId, ConsumerIdError, LanguageResolution,
     LanguageSource, LanguageTag, LocaleApplicationError, PersistenceMode, PersistenceStatus,
@@ -111,6 +112,9 @@ pub use preferences::{
     ThemeIdError, ThemeResolution, ThemeSource, UnsupportedValueSource,
 };
 
+pub use gpui_storybook_core::automation::{
+    WorkshopEvent, WorkshopRequest, WorkshopSnapshot, WorkshopUpdates,
+};
 pub use gpui_storybook_core::catalog::{
     StaticControlKind, StaticControlSpec, StoryCatalog, StoryCatalogEntry, StoryCatalogExportError,
     StoryCatalogSource, export_static_catalog_json, export_static_catalog_json_pretty,
@@ -161,7 +165,9 @@ pub use gpui_storybook_core::{
         Story, StoryContainer, StoryScenario, StoryScenarioStep, StorySection, StorySectionBase,
         StorySectionTitle, Substory, create_storybook_window, section,
     },
-    storybook_window_ui::{StorybookWindow, StorybookWindowUi},
+    storybook_window_ui::{
+        StorybookWindow, StorybookWindowUi, register_story_decorator, register_story_fixture,
+    },
     theme_workbench::{ThemeColorRow, ThemeDraft, ThemeDraftError, theme_color_rows},
     workbench::{StoryWorkbench, WorkbenchState, WorkbenchTab},
 };

@@ -14,6 +14,11 @@ Before constructing the window, customize concrete containers with `set_tags`,
 `set_dependencies` and `set_example_code`. Call `record_story_event` with a
 JSON payload from callbacks to publish explicit history in Actions. Use Debug
 to step without replay, or the replay button to start from constructor defaults.
+Both registration macros embed the Rust declaration. Use slash-separated
+categories for nested groups and `show_control_when` for visibility rules.
+Register shared wrappers via `register_story_decorator` and setup guards via
+`register_story_fixture` in `#[story_init]`. Review recorded inputs and add
+semantic assertions before adopting the exported `StoryScenario` expression.
 
 ```rust
 #[derive(gpui_kit::IntoElement, gpui_storybook::ComponentStory)]

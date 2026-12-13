@@ -21,6 +21,8 @@ sessions support Linux, macOS and Windows.
   background, inspect layout guides, filter by tag, or share a preview link.
 - Step through a scenario, run the suite, review callback history and compare
   PNGs. Add native tools and panels with `StorybookWindowUi`.
+- Record manual inputs as Rust scenarios, save named previews and search
+  recent stories and favorites with the command palette.
 - Dock the workbench below or beside the story to edit typed controls, inspect
   scoped actions, switch themes, and run scenarios with bounded semantic readiness.
 - Drive live desktop sessions through MCP, or exercise isolated stories
@@ -49,6 +51,7 @@ serve custom hosts and tooling.
 | `gpui-storybook-automation` | Target-neutral controls, scenarios, snapshots, validation, and backend interface. |
 | `gpui-storybook-automation-gpui` | Automation attachment and interaction for application-owned GPUI windows. |
 | [`gpui-storybook-core`][gpui-storybook-core-readme] | Lower-level gallery, workbench, preference UI, and automation runtime. |
+| [`gpui-storybook-cli`](crates/gpui-storybook-cli/README.md) | Run tests, record scenarios, find affected stories and generate visual reports from the terminal. |
 | [`gpui-storybook-example-component`][gpui-storybook-example-component-readme] | Executable `ComponentStory` examples; not published. |
 | [`gpui-storybook-example-story`][gpui-storybook-example-story-readme] | Executable stateful `#[story]` examples and portable capture fixture; not published. |
 | [`gpui-storybook-launch`][gpui-storybook-launch-readme] | Linux command that owns the private Fakeland lifecycle for automation. |

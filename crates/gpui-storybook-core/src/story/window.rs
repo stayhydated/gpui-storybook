@@ -212,7 +212,14 @@ impl Render for StoryRoot {
             .size_full()
             .when_some(self.gallery.clone(), |this, gallery| {
                 let panes = gallery.clone();
+                let commands = gallery.clone();
                 this.key_context("StoryGallery")
+                    .on_action(
+                        move |action: &crate::actions::WorkshopCommand, window, cx| {
+                            commands
+                                .update(cx, |gallery, cx| gallery.command(action.0, window, cx));
+                        },
+                    )
                     .on_action(move |action: &crate::actions::CyclePane, window, cx| {
                         panes.update(cx, |gallery, cx| gallery.cycle_pane(action.0, window, cx));
                     })

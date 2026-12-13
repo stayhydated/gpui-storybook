@@ -13,6 +13,7 @@ readme = "README.md"
 component-shape-mcp = { workspace = true }
 frame-capture = { workspace = true }
 gpui-storybook-automation = { workspace = true }
+image = { workspace = true }
 rmcp = { workspace = true }
 schemars = { workspace = true }
 serde = { features = [ "derive" ], workspace = true }

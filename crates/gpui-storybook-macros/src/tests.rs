@@ -64,6 +64,7 @@ fn story_captures_rustdocs_and_static_control_metadata() {
     let expanded = snapshot_tokens(story_impl(TokenStream2::new(), input));
 
     assert!(expanded.contains("StoryAutodoc::new"));
+    assert!(expanded.contains(".with_source_preview("));
     assert!(expanded.contains("A button story.\\n\\nIt documents the disabled state."));
     assert!(expanded.contains("StaticControlKind::Checkbox"));
     assert!(expanded.contains("StaticControlKind::Range"));

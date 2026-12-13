@@ -773,6 +773,42 @@ fn remote_navigation_reveals_a_story_after_an_empty_search(app: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn fixture_guard_is_replaced_before_a_new_setup(app: &mut TestAppContext) {
+    use std::{cell::Cell, rc::Rc};
+    struct Guard(Rc<Cell<usize>>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() - 1);
+        }
+    }
+    let live = Rc::new(Cell::new(0));
+    let setups = Rc::new(Cell::new(0));
+    app.update(|cx| {
+        gpui_kit::init(cx);
+        let live = live.clone();
+        let setups = setups.clone();
+        crate::storybook_window_ui::register_story_fixture(cx, move |_, _, _| {
+            assert_eq!(live.replace(1), 0);
+            setups.set(setups.get() + 1);
+            Guard(live.clone())
+        });
+    });
+    let window = app.add_window(|window, cx| {
+        let story = StoryContainer::panel::<ControlledStory>(window, cx);
+        Gallery::new(vec![story], None, None, window, cx)
+    });
+    window
+        .update(app, |gallery, window, cx| {
+            gallery.stories[0].update(cx, |story, cx| {
+                assert!(story.recreate_for_scenario(window, cx))
+            });
+        })
+        .unwrap();
+    assert_eq!(setups.get(), 2);
+    assert_eq!(live.get(), 1);
+}
+
+#[gpui_kit::test]
 async fn empty_gallery_has_no_active_story(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
     let window = cx

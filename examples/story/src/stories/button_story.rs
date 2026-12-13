@@ -89,7 +89,7 @@ pub struct ButtonStory {
         min = 0.0,
         max = 32.0,
         step = 1.0,
-        category = "Layout",
+        category = "Layout/Spacing",
         description = "Outer padding around the story examples"
     ))]
     padding: f32,

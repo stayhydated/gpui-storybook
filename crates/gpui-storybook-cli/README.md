@@ -1,0 +1,27 @@
+# gpui-storybook-cli
+
+`gpui-storybook` launches an MCP-enabled desktop executable and prints JSON.
+It uses an isolated headless session unless you pass `--native`. The host owns
+its stories, renderer and assets. Each invocation launches one process.
+
+```sh
+host=target/debug/gpui-storybook-example-story
+gpui-storybook --host "$host" list
+gpui-storybook --host "$host" docs Button --tag controls
+gpui-storybook --host "$host" affected crates/gpui-storybook/src/lib.rs
+gpui-storybook --host "$host" --artifacts target/results test
+gpui-storybook --host "$host" review target/review --baselines baselines/linux
+```
+
+Use `test [KEY...]` for fresh scenarios, `run KEY SCENARIO` for one test,
+`inspect KEY --keyboard` to trace focus, and `capture KEY FILE.png` for a
+story image. `record KEY SCENARIO FILE.mp4` requires video support and ffmpeg.
+`record-inputs KEY FILE.json` opens a native window and writes a JSON scenario
+and Rust expression when you press Enter in the terminal. `replay KEY FILE.json`
+runs those inputs. `call TOOL JSON` accepts one raw tool request.
+
+`compare EXPECTED ACTUAL --diff NEW.png` exits unsuccessfully on differences
+outside `--tolerance` and `--max-pixels`. `review` requires an empty output
+directory. Missing and different images are reported; `--strict` makes them
+fail the command. `inspect --strict` fails on reported findings or missing Kit
+observation. Empty suites and failed scenarios always fail the command.

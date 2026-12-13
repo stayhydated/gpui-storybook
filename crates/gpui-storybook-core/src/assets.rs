@@ -10,6 +10,10 @@ gpui_kit::assets::icon_assets!(
     GalleryIcons,
     [
         Activity,
+        ArrowLeft,
+        ArrowRight,
+        Star,
+        Command,
         AppWindow,
         Bookmark,
         CirclePlay,

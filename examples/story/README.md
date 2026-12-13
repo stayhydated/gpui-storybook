@@ -8,6 +8,11 @@ interactive gallery. This example package is not published.
 
 ## Overview
 
+Button demonstrates nested categories and conditional visibility. Interaction
+automation exposes a semantic target, a text field and callback history for
+recording and replay. `scripts/workshop-smoke.py` drives the built executable
+through the Kit socket and MCP stdio together on Linux.
+
 The example covers typed `StoryControls`, stable `Substory` routes, grouped
 variants, scoped workbench actions, declared
 scenarios, static catalog export, and semantic automation targets and values.

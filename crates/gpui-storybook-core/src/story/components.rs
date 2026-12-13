@@ -92,6 +92,9 @@ pub struct StoryContainer {
     tab_group: Option<gpui_kit::WeakEntity<TabGroup>>,
     story: Option<AnyView>,
     control_target: Option<Rc<dyn ControlTarget>>,
+    fixtures: Vec<Box<dyn std::any::Any>>,
+    pub(crate) visibility:
+        std::collections::BTreeMap<String, (String, crate::controls::ControlValue)>,
     presentation: StoryPresentation,
     responsive_size: Option<Size<Pixels>>,
     canvas_bounds: Option<Bounds<Pixels>>,
@@ -117,6 +120,7 @@ pub struct StoryContainer {
     pub(crate) dependencies: Vec<String>,
     pub(crate) example_code: Option<SharedString>,
     pub(crate) events: std::collections::VecDeque<crate::automation::StoryEvent>,
+    pub(crate) focus_trace: Option<Vec<String>>,
     recreate: Option<StoryRecreateFn>,
     recreation_generation: u64,
     workbench_focus_subscription: Option<Subscription>,

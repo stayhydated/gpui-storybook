@@ -110,6 +110,13 @@ impl StoryWorkbench {
             },
         );
         let state_subscription = cx.observe_in(&state, window, |this, state, window, cx| {
+            if this.recorder.active
+                && state.read(cx).active_story().is_none_or(|s| {
+                    s.read(cx).story_key_label() != Some(this.recorder.key.as_str())
+                })
+            {
+                this.recorder.active = false;
+            }
             if this.paused.is_some()
                 && let Some(ScenarioRunState::Running { story_key, .. }) = &this.scenario_run
                 && state
@@ -132,6 +139,16 @@ impl StoryWorkbench {
             cx.new(|cx| InputState::new(window, cx).placeholder("Search theme colors..."));
         let theme_search_subscription =
             cx.subscribe(&theme_search, |_, _, _: &InputEvent, cx| cx.notify());
+        #[cfg(feature = "capture")]
+        let wipe = cx.new(|_| {
+            SliderState::new()
+                .min(0.)
+                .max(100.)
+                .step(1.)
+                .default_value(50.)
+        });
+        #[cfg(feature = "capture")]
+        let wipe_subscription = cx.subscribe(&wipe, |_, _, _: &SliderEvent, cx| cx.notify());
         let mut this = Self {
             layout: WorkbenchLayout::Standalone,
             panels: Vec::new(),
@@ -151,13 +168,23 @@ impl StoryWorkbench {
             theme_draft,
             theme_search,
             theme_editors: BTreeMap::new(),
-            theme_subscriptions: vec![theme_search_subscription],
+            theme_subscriptions: vec![
+                theme_search_subscription,
+                #[cfg(feature = "capture")]
+                wipe_subscription,
+            ],
             scenario_run: None,
             suite: None,
             suite_running: false,
+            history: crate::preferences::try_state(cx)
+                .map(|s| s.saved.workspace.runs.clone())
+                .unwrap_or_default(),
+            recorder: Default::default(),
             paused: None,
             #[cfg(feature = "capture")]
             review: Default::default(),
+            #[cfg(feature = "capture")]
+            wipe,
             last_error: None,
         };
         let state = this.state.clone();

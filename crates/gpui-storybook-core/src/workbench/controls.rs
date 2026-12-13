@@ -230,10 +230,14 @@ impl StoryWorkbench {
         let specs = target.specs();
         let target_for_reset = target.clone();
         let table = self.layout == WorkbenchLayout::Wide;
-        let categories = specs
-            .iter()
-            .map(|s| s.category.clone())
-            .collect::<std::collections::BTreeSet<_>>();
+        let mut categories = std::collections::BTreeSet::new();
+        for spec in specs {
+            categories.insert(spec.category.clone());
+            for (end, _) in spec.category.match_indices('/') {
+                categories.insert(spec.category[..end].into());
+            }
+        }
+        let story = self.active_story(cx).unwrap();
         let owner = cx.entity();
         let label = self.category.clone().unwrap_or_else(|| {
             if table {
@@ -261,14 +265,16 @@ impl StoryWorkbench {
                                 Some(label) => label,
                             };
                             menu.item(
-                                gpui_kit::component::menu::PopupMenuItem::new(label.to_owned())
-                                    .checked(owner.read(cx).category == category)
-                                    .on_click(move |_, _, cx| {
-                                        owner.update(cx, |this, cx| {
-                                            this.category = category.clone();
-                                            cx.notify();
-                                        })
-                                    }),
+                                gpui_kit::component::menu::PopupMenuItem::new(
+                                    label.replace('/', " › "),
+                                )
+                                .checked(owner.read(cx).category == category)
+                                .on_click(move |_, _, cx| {
+                                    owner.update(cx, |this, cx| {
+                                        this.category = category.clone();
+                                        cx.notify();
+                                    })
+                                }),
                             )
                         })
                 })
@@ -328,16 +334,23 @@ impl StoryWorkbench {
                             .child(reset),
                     ),
             )
-            .children(
-                specs
-                    .iter()
-                    .filter(|spec| {
-                        self.category
-                            .as_ref()
-                            .is_none_or(|category| category == &spec.category)
-                    })
-                    .map(|spec| self.render_control(spec, target.clone(), table, cx)),
-            )
+            .children(specs.iter().filter_map(|spec| {
+                if let Some(category) = &self.category
+                    && spec.category != *category
+                    && !spec
+                        .category
+                        .strip_prefix(category)
+                        .is_some_and(|s| s.starts_with('/'))
+                {
+                    return None;
+                }
+                if let Some((other, required)) = story.read(cx).visibility.get(&spec.key)
+                    && target.value(other, cx).as_ref().ok() != Some(required)
+                {
+                    return None;
+                }
+                Some(self.render_control(spec, target.clone(), table, cx))
+            }))
             .into_any_element()
     }
 }

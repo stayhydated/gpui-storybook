@@ -15,6 +15,7 @@ and its `gpui_storybook` dependency name.
 - `#[story]` registers a stateful story, while `ComponentStory` generates a
   focusable wrapper for a component. Both register a factory that makes
   scenario declarations available before constructing a view.
+  Both embed a formatted declaration for Docs and MCP source previews.
 - `StoryControls` turns marked fields into typed live editors; unmarked fields
   remain story-owned state.
 - `Substory` creates stable section keys, and `#[story_init]` registers

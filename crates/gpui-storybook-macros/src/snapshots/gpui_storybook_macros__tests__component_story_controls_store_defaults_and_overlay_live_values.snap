@@ -162,4 +162,5 @@ gpui_storybook::__inventory::submit! {
     ::gpui_storybook::StaticControlSpec::new("selected", "Selected", "", "Properties",
     ::gpui_storybook::StaticControlKind::Checkbox, ::gpui_storybook::ControlBounds { min
     : None, max : None, step : None, }, & [],)]))
+    .with_source_preview("#[storybook(example = WelcomeCard::example())]\npub struct WelcomeCard {\n    #[storybook(control(category = \"Content\"))]\n    headline: gpui_kit::SharedString,\n    #[storybook(control)]\n    selected: bool,\n    items: Vec<String>,\n}\n")
 }

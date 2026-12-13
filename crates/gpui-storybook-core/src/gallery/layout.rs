@@ -120,6 +120,7 @@ impl Gallery {
                             nav_gallery.update(cx, |this, cx| {
                                 this.focus_mode = false;
                                 this.left_sidebar_visible = !nav;
+                                this.save_layout(cx);
                                 if nav {
                                     window.focus(&this.preview_focus, cx);
                                 }
@@ -152,6 +153,7 @@ impl Gallery {
                                 this.focus_mode = false;
                                 this.docs = false;
                                 this.workbench_visible = !tools;
+                                this.save_layout(cx);
                                 if tools {
                                     window.focus(&this.preview_focus, cx);
                                 }
@@ -183,6 +185,7 @@ impl Gallery {
                             this.docs = false;
                             this.workbench_visible = true;
                             this.dock_right = bottom;
+                            this.save_layout(cx);
                             cx.notify();
                         });
                         window.refresh();
@@ -313,6 +316,7 @@ impl Gallery {
                     .w_full()
                     .pb_1()
                     .gap_2()
+                    .child(self.navigation_tools(cx))
                     .child(
                         h_flex()
                             .gap_1()

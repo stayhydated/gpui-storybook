@@ -111,6 +111,27 @@ Storybook's shell has a separate embedded context and English fallback.
 
 ## Expose live controls
 
+### Shared wrappers and fixtures
+
+Register decorators and fixture guards once in a `#[story_init]` hook. The
+fixture receives the class before construction and returns a guard. Its
+`Drop` implementation handles teardown before remount and on container release.
+Decorators receive the stable key and the previous element; the first is
+innermost. The hooks also run in portable contexts that initialize these stories.
+
+```rust
+#[gpui_storybook::story_init]
+fn fixtures(cx: &mut gpui_kit::App) {
+    use gpui_kit::{ParentElement as _, Styled as _, div};
+    gpui_storybook::register_story_fixture(cx, |class, _, _| class.to_owned());
+    gpui_storybook::register_story_decorator(cx, |_, child, _, _| {
+        div().p_2().child(child)
+    });
+}
+```
+
+### Choose editable fields
+
 For an explicit story, derive `StoryControls` and mark individual fields:
 
 ```rust

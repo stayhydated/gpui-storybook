@@ -51,6 +51,9 @@ restore typed preview state. Desktop launches accept a copied preview link
 through `GPUI_STORYBOOK_PREVIEW`. Register native extensions with
 `StorybookWindowUi::with_canvas_tool` and `with_panel`. The `capture` feature
 adds local PNG review without modifying the portable baseline store.
+Persistent mode also saves favorites, layout, history and named presets.
+`Ctrl+K` or `Cmd+K` opens the command palette. Explicit gallery baseline
+approval writes to `GPUI_STORYBOOK_BASELINES` or `.gpui-storybook/baselines`.
 
 The Actions tab reads the selected story's opt-in
 `Story::action_scope_focus_handle`, excludes nested-control and Storybook

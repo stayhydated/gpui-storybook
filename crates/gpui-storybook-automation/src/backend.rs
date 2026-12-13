@@ -49,6 +49,7 @@ pub enum AutomationCapability {
     Documentation,
     StoryInspection,
     ScenarioSuite,
+    Workshop,
 }
 
 /// Immutable capabilities negotiated before building a client's tool catalog.
@@ -177,6 +178,20 @@ impl AutomationCapabilities {
 /// or an unknown outcome; clients must never retry automatically. Scenarios
 /// construct fresh fixtures; ad-hoc navigation and interactions preserve state.
 pub trait AutomationBackend: Send + Sync + 'static {
+    fn workshop(&self, _request: WorkshopRequest) -> BackendFuture<'_, WorkshopSnapshot> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::Workshop,
+            })
+        })
+    }
+    fn updates(&self, _after: u64, _timeout_ms: u32) -> BackendFuture<'_, WorkshopUpdates> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::Workshop,
+            })
+        })
+    }
     /// Enabled registrations, without navigation or story recreation.
     fn documentation(&self) -> BackendFuture<'_, Vec<StoryDocumentation>> {
         Box::pin(async {

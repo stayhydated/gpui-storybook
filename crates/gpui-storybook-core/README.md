@@ -17,8 +17,10 @@ and the shared automation controller. The gallery docks the workbench below
 the preview by default and supports right docking on wider windows.
 The gallery also owns preview links, tags, layout guides, callback history,
 native toolbar and panel extensions, and the scenario debugger. With `capture`,
-Visual compares PNGs in memory; accepting a frame changes only that reference.
-With `driver`, Inspect also reviews visible Kit widgets.
+Visual compares PNGs in memory or explicitly approves a persistent baseline.
+With `driver`, Inspect also reviews visible Kit widgets and traces focus order.
+The workspace saves favorites, navigation, panel layout, named presets and
+recent run summaries through the existing preference queue.
 Each registered story prepares its scenario declarations before constructing
 the view, so the portable recorder can size the first window correctly.
 

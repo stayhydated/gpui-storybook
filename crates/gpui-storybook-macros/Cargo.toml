@@ -17,13 +17,13 @@ proc-macro = true
 [dependencies]
 darling = { workspace = true }
 heck = { workspace = true }
+prettyplease = { workspace = true }
 proc-macro2 = { workspace = true }
 quote = { workspace = true }
 syn = { features = [ "full" ], workspace = true }
 
 [dev-dependencies]
 insta = { workspace = true }
-prettyplease = { workspace = true }
 
 [lints]
 workspace = true

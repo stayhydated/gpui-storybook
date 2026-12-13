@@ -48,7 +48,10 @@ pub struct Gallery {
     focus_mode: bool,
     preview_focus: gpui_kit::FocusHandle,
     toolbar_focus: gpui_kit::FocusHandle,
-    presets: Vec<preview::Preset>,
+    workspace: gpui_storybook_preferences::WorkspacePreferences,
+    palette: workspace::Palette,
+    naming: Entity<InputState>,
+    save_dialog: bool,
     preview_error: Option<SharedString>,
     docs: bool,
     guides: guides::Guide,
@@ -155,7 +158,24 @@ impl Gallery {
             StoryWorkbench::new(workbench_state.clone(), WorkbenchTab::Controls, window, cx)
                 .in_gallery()
         });
+        let palette = workspace::Palette::new(window, cx);
+        let naming = cx.new(|cx| InputState::new(window, cx).placeholder("Preset name"));
         let subscriptions = vec![
+            cx.subscribe(&palette.input, |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change) {
+                    this.palette.index = 0;
+                    cx.notify();
+                }
+            }),
+            cx.subscribe_in(
+                &naming,
+                window,
+                |this, _, event: &InputEvent, window, cx| {
+                    if matches!(event, InputEvent::PressEnter { .. }) {
+                        this.save_preset(window, cx);
+                    }
+                },
+            ),
             cx.subscribe(
                 &workbench,
                 |this, _, _: &gpui_kit::component::dock::PanelEvent, cx| {
@@ -163,7 +183,7 @@ impl Gallery {
                     if this.workbench.read(cx).visual_selected() {
                         this.guides = guides::Guide::Off;
                     }
-                    let _ = this;
+                    this.save_layout(cx);
                     cx.notify();
                 },
             ),
@@ -184,6 +204,7 @@ impl Gallery {
             }),
             cx.observe_in(&workbench_state, window, |this, state, window, cx| {
                 this.sync_story_activation(window, cx);
+                this.remember_selection(cx);
                 if let Some(automation) = &this.automation {
                     let selected = state.read(cx).active_story();
                     let key = selected
@@ -223,7 +244,12 @@ impl Gallery {
             focus_mode: false,
             preview_focus: cx.focus_handle(),
             toolbar_focus: cx.focus_handle(),
-            presets: Vec::new(),
+            workspace: crate::preferences::try_state(cx)
+                .map(|state| state.saved.workspace.as_ref().clone())
+                .unwrap_or_default(),
+            palette,
+            naming,
+            save_dialog: false,
             preview_error: None,
             docs: false,
             guides: guides::Guide::Off,
@@ -234,12 +260,12 @@ impl Gallery {
             _subscriptions: subscriptions,
         };
 
+        this.sync_automation_stories(cx);
+        this.sync_workbench_active(cx);
+        this.restore_workspace(cx);
         if let Some(name) = init_story_name {
             this.set_active_story(name, cx);
         }
-
-        this.sync_automation_stories(cx);
-        this.sync_workbench_active(cx);
         this.sync_story_activation(window, cx);
         this.confirm_active_story(cx);
         #[cfg(not(target_family = "wasm"))]
@@ -256,14 +282,17 @@ impl Gallery {
 
 mod automation;
 mod capture;
+mod failures;
 mod guides;
 pub(crate) mod inspection;
 pub use inspection::record_story_event;
 mod layout;
 mod preview;
 mod selection;
+mod source;
 mod toolbar;
 mod view;
+mod workspace;
 
 #[cfg(test)]
 mod tests;

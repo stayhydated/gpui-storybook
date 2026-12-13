@@ -117,6 +117,8 @@ impl StoryContainer {
             tab_group: None,
             story: None,
             control_target: None,
+            fixtures: Vec::new(),
+            visibility: Default::default(),
             presentation: StoryPresentation::default(),
             responsive_size: None,
             canvas_bounds: None,
@@ -142,6 +144,7 @@ impl StoryContainer {
             dependencies: Vec::new(),
             example_code: None,
             events: Default::default(),
+            focus_trace: None,
             recreate: None,
             recreation_generation: 0,
             workbench_focus_subscription: None,
@@ -180,6 +183,7 @@ impl StoryContainer {
     ) -> Entity<Self> {
         let name = S::title(cx);
         let description = S::description(cx);
+        let fixtures = crate::storybook_window_ui::fixtures(S::klass(), window, cx);
         let (story, control_target, focus_handle, action_scope_focus_handle) =
             recreate_story::<S>(window, cx);
         let story_klass = S::klass();
@@ -189,6 +193,7 @@ impl StoryContainer {
                 .story(story, story_klass)
                 .on_active(S::on_active_any);
             story.control_target = control_target;
+            story.fixtures = fixtures;
             story.focus_handle = focus_handle;
             story.action_scope_focus_handle = action_scope_focus_handle;
             story.closable = S::closable();
@@ -272,6 +277,26 @@ impl StoryContainer {
     /// Returns the controls for this concrete story instance.
     pub fn control_target(&self) -> Option<Rc<dyn ControlTarget>> {
         self.control_target.clone()
+    }
+
+    /// Show `key` in Controls only while `other` equals `value`. This is
+    /// presentation metadata: hidden controls keep their values and MCP keys.
+    pub fn show_control_when(
+        &mut self,
+        key: impl Into<String>,
+        other: impl Into<String>,
+        value: crate::controls::ControlValue,
+    ) {
+        self.visibility.insert(key.into(), (other.into(), value));
+    }
+
+    pub(crate) fn source_preview(&self) -> Option<SharedString> {
+        self.example_code.clone().or_else(|| {
+            let key = self.story_key()?;
+            let entry = inventory::iter::<crate::registry::StoryEntry>()
+                .find(|entry| entry.key() == key)?;
+            entry.source_preview().map(Into::into)
+        })
     }
 
     /// Returns the explicit story-root focus handle used by the Actions
@@ -410,6 +435,12 @@ impl StoryContainer {
             on_active(story, false, window, cx);
         }
 
+        self.fixtures.clear();
+        self.fixtures = crate::storybook_window_ui::fixtures(
+            self.story_klass.as_deref().unwrap_or_default(),
+            window,
+            cx,
+        );
         let (story, control_target, focus_handle, action_scope_focus_handle) = recreate(window, cx);
         self.story = Some(story.clone());
         self.control_target = control_target;
@@ -417,6 +448,7 @@ impl StoryContainer {
         self.action_scope_focus_handle = action_scope_focus_handle;
         self.story_scroll_handle = ScrollHandle::new();
         self.events.clear();
+        self.focus_trace = None;
         self.canvas_resize_drag = None;
         self.track_workbench_focus(window, cx);
         self.recreation_generation = self

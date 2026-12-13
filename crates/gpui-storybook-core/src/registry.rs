@@ -263,6 +263,7 @@ pub struct StoryEntry {
     pub file: &'static str,
     pub line: u32,
     autodoc: StoryAutodoc,
+    source_preview: Option<&'static str>,
 }
 
 /// Compile-time source provenance for a registered story.
@@ -320,6 +321,7 @@ impl StoryEntry {
             file: source.file,
             line: source.line,
             autodoc: StoryAutodoc::new("", &[]),
+            source_preview: None,
         }
     }
 
@@ -331,6 +333,18 @@ impl StoryEntry {
     /// Adds static documentation and control metadata to a registry entry.
     pub const fn with_autodoc(self, autodoc: StoryAutodoc) -> Self {
         Self { autodoc, ..self }
+    }
+
+    /// Embed the registration declaration for Docs without runtime source access.
+    pub const fn with_source_preview(self, source: &'static str) -> Self {
+        Self {
+            source_preview: Some(source),
+            ..self
+        }
+    }
+
+    pub const fn source_preview(&self) -> Option<&'static str> {
+        self.source_preview
     }
 
     /// Returns this story's stable machine key.

@@ -1,10 +1,11 @@
 use super::*;
 use gpui_storybook_automation_gpui::interaction::{StepDecision, StepHook};
 
-enum RunMode {
+pub(super) enum RunMode {
     Full,
     Through(usize),
     Debug,
+    Recording,
 }
 
 impl StoryWorkbench {
@@ -18,6 +19,9 @@ impl StoryWorkbench {
                         .is_some_and(|item| item.read(cx).story_key_label() == Some(&key))
                     {
                         this.paused = Some((index, next));
+                        if let Some(host) = this.state.read(cx).automation() {
+                            host.publish("paused", Some(key.clone()), index.to_string());
+                        }
                         cx.notify();
                     } else {
                         next(StepDecision::Stop, window, cx);
@@ -81,7 +85,7 @@ impl StoryWorkbench {
         self.run_through(story_key, scenario, RunMode::Full, window, cx);
     }
 
-    fn run_through(
+    pub(super) fn run_through(
         &mut self,
         story_key: String,
         scenario: StoryScenario,
@@ -105,6 +109,8 @@ impl StoryWorkbench {
         };
 
         let scenario_key = scenario.key.clone();
+        let recorded = scenario.clone();
+        automation.publish("scenario_started", Some(story_key.clone()), &scenario_key);
         self.scenario_run = Some(ScenarioRunState::Running {
             story_key: story_key.clone(),
             scenario,
@@ -124,7 +130,26 @@ impl StoryWorkbench {
                         .await
                 },
                 RunMode::Debug => automation.debug_scenario(&story_key, &scenario_key).await,
+                RunMode::Recording => automation
+                    .replay_recording(recorded.interaction_request(&story_key))
+                    .await
+                    .map(|interaction| StoryScenarioRunSnapshot {
+                        scenario: recorded,
+                        interaction,
+                    }),
             };
+            automation.publish(
+                if result.is_ok() {
+                    "scenario_passed"
+                } else {
+                    "scenario_failed"
+                },
+                Some(story_key.clone()),
+                result
+                    .as_ref()
+                    .map(|ok| ok.scenario.key.clone())
+                    .unwrap_or_else(|e| e.to_string()),
+            );
             _ = this.update_in(cx, |this, window, cx| {
                 let scenario = match &this.scenario_run {
                     Some(ScenarioRunState::Running { scenario, .. }) => scenario.clone(),
@@ -479,6 +504,7 @@ impl StoryWorkbench {
             .min_h_0()
             .overflow_hidden()
             .child(toolbar)
+            .child(self.recording_tools(&story_key, cx))
             .child(
                 div()
                     .debug_selector(|| "workbench-scenarios-items".to_owned())
@@ -536,8 +562,8 @@ impl StoryWorkbench {
                                             .child(div().text_color(color).child(
                                                 result.error.clone().unwrap_or_else(|| {
                                                     format!(
-                                                        "Passed · {} steps",
-                                                        result.steps_dispatched
+                                                        "Passed · {} steps · {} ms",
+                                                        result.steps_dispatched, result.duration_ms
                                                     )
                                                 }),
                                             ))
@@ -553,7 +579,16 @@ impl StoryWorkbench {
                                         .child("No scenarios for this story"),
                                 )
                             })
-                            .children(scenario_rows),
+                            .children(scenario_rows)
+                            .when(!self.history.is_empty(), |this| {
+                                this.child(div().text_sm().font_semibold().child("Recent runs"))
+                                    .children(self.history.iter().map(|row| {
+                                        div()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(row.clone())
+                                    }))
+                            }),
                     ),
             )
             .into_any_element()

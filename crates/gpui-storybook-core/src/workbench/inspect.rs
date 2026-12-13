@@ -26,6 +26,8 @@ impl StoryWorkbench {
                 .child("Select a story")
                 .into_any_element();
         };
+        #[cfg(feature = "driver")]
+        let trace = story.clone();
         let story = story.read(cx);
         let inspection = crate::gallery::inspection::inspect(story, window, cx);
         let key = story.story_key_label().unwrap_or("unregistered").to_owned();
@@ -56,6 +58,22 @@ impl StoryWorkbench {
                 h_flex()
                     .gap_2()
                     .child(div().font_semibold().child("Accessibility"))
+                    .map(|bar| {
+                        #[cfg(feature = "driver")]
+                        let bar = bar.child(
+                            Button::new("check-keyboard")
+                                .xsmall()
+                                .label("Check Tab order")
+                                .on_click(move |_, window, cx| {
+                                    let _ = crate::gallery::inspection::check_keyboard(
+                                        trace.clone(),
+                                        window,
+                                        cx,
+                                    );
+                                }),
+                        );
+                        bar
+                    })
                     .child(
                         Button::new("refresh-inspection")
                             .ghost()
@@ -78,6 +96,23 @@ impl StoryWorkbench {
                         "Enable the driver feature to inspect Kit widgets.".into()
                     }),
             )
+            .child(
+                div().text_xs().child(
+                    inspection
+                        .contrast_ratios
+                        .iter()
+                        .map(|(key, ratio)| format!("{key} {ratio:.2}:1"))
+                        .collect::<Vec<_>>()
+                        .join(" · "),
+                ),
+            )
+            .when(inspection.keyboard_checked, |this| {
+                this.child(
+                    div()
+                        .text_xs()
+                        .child(format!("Tab order: {}", inspection.focus_order.join(" → "))),
+                )
+            })
             .children(inspection.findings.iter().map(|finding| {
                 div().text_xs().child(format!(
                     "{} · {} · {}",

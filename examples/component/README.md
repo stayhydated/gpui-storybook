@@ -9,6 +9,9 @@ interactive gallery. This example package is not published.
 
 ## Overview
 
+The custom Card tool and Usage panel share the window's workbench state.
+Docs displays a highlighted declaration or the supplied WelcomeCard snippet.
+
 The example covers literal, computed, and localized metadata; typed controls
 whose reset values come from `example = ...`; grouped variants; and
 component-owned scenarios. `WelcomeCard` declares a tablet viewport for

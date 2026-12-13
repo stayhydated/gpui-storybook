@@ -1,5 +1,6 @@
 //! MCP tool definitions, request decoding, and automation error mapping.
 
+mod affected;
 mod input;
 mod registry;
 mod schema;
@@ -36,6 +37,10 @@ pub const TOOL_LIST_STORIES: &str = "storybook_list_stories";
 pub const TOOL_READ_DOCS: &str = "storybook_read_docs";
 pub const TOOL_INSPECT_STORY: &str = "storybook_inspect_story";
 pub const TOOL_RUN_SUITE: &str = "storybook_run_suite";
+pub const TOOL_COMPARE: &str = "storybook_compare";
+pub const TOOL_AFFECTED: &str = "storybook_affected";
+pub const TOOL_WORKSHOP: &str = "storybook_workshop";
+pub const TOOL_WATCH: &str = "storybook_watch";
 pub const TOOL_LIST_SCENARIOS: &str = "storybook_list_scenarios";
 pub const TOOL_RUN_SCENARIO: &str = "storybook_run_scenario";
 pub const TOOL_RECORD_SCENARIO: &str = "storybook_record_scenario";

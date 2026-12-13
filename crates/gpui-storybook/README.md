@@ -21,6 +21,10 @@ supports Linux, macOS and Windows.
 - Filter by tag, share preview presets, debug tests, and register native
   tools and panels with `StorybookWindowUi`. Use `record_story_event` to show
   callback arguments in Actions.
+- Register shared canvas decorators and fixture guards during `story_init`.
+  Favorites, recent routes, named presets and layout use the consumer's
+  preference repository. The Scenarios recorder exports Rust and replays
+  against a fresh instance.
 - Enable `mcp` for desktop automation and capture, `inspector` for GPUI
   Inspector integration, or `performance` for frame telemetry.
 
@@ -45,7 +49,7 @@ The default feature set enables `macros`.
 | Feature | Default | Purpose |
 | --- | --- | --- |
 | `driver` | No | Debug Kit input and observation via `GPUI_KIT_DRIVER=stdin` or a Unix socket. |
-| `capture` | No | Canvas readback and session-local Visual review of expected, actual and diff images. |
+| `capture` | No | Canvas readback, PNG comparisons and explicit baseline approval. |
 | `video` | No | Isolated scenario recordings on Linux, macOS and Windows with ffmpeg. |
 | `inspector` | No | Forwards the core Inspector feature and re-exports `StoryInspectorState`. |
 | `macros` | Yes | Re-exports registration, control, substory, and initialization macros. |

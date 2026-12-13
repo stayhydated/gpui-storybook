@@ -58,3 +58,7 @@ pub struct ToggleSearch;
 #[derive(Action, Clone, Debug, Default, Eq, PartialEq)]
 #[action(namespace = story, no_json)]
 pub(crate) struct CyclePane(pub bool);
+
+#[derive(Action, Clone, Debug, Default, Eq, PartialEq)]
+#[action(namespace = story, no_json)]
+pub(crate) struct WorkshopCommand(pub i8);

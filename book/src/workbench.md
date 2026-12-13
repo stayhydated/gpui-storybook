@@ -16,6 +16,13 @@ beside search or type `#controls`, `#scenarios`, `#variants`, or a custom tag
 prefix. Before returning the window, call `set_tags`, `set_dependencies` or
 `set_example_code` on a concrete `StoryContainer` to add tags, workspace
 source paths for affected-story queries, or a copyable Docs example.
+Both macros automatically embed the formatted Rust declaration. Docs highlights
+it when no override is supplied.
+
+Press `Ctrl+K` (`Cmd+K` on macOS) for fuzzy story and command search. Star the
+current member to prioritize it. Recent stories follow favorites. Use the arrow
+keys and Enter to choose a result and Escape to close. `Alt+Left` and
+`Alt+Right` move through navigation history outside text inputs.
 
 The workbench opens below the canvas. Drag the divider to resize it. The title
 bar buttons toggle navigation and the workbench, and switch the dock to the
@@ -24,6 +31,11 @@ focus mode. Wide control tables show defaults alongside editors. A blue dot
 marks an edited value; use its reset button to restore the default.
 When a story has multiple categories, use the **Name** or **Properties**
 menu to filter controls by category. **Reset all** includes hidden categories.
+Use slash-separated categories such as `Layout/Spacing` for nested filters.
+Choosing `Layout` includes its descendants. To conditionally hide a control
+without changing the automation contract, call
+`item.show_control_when("density", "compact", ControlValue::Boolean(false))`
+on the concrete container.
 
 Enable and forward the opt-in Inspector feature to add the **Open GPUI
 Inspector** button and story-root metadata:
@@ -150,7 +162,8 @@ Choose **Rotate viewport** to swap width and height in Responsive mode.
 Guides use registered sections and, with `driver`, observed Kit widgets. Live
 automation turns guides off before captures and input batches.
 
-The bookmark button saves presets in this window. **Copy preview link** encodes
+The bookmark button saves named presets in workspace preferences. Use the
+same name to replace a preset. **Copy preview link** encodes
 the concrete registration, typed control values, viewport, background and
 custom size. Use **Open copied preview** in another gallery with the same
 registration or set `GPUI_STORYBOOK_PREVIEW` to the link at desktop launch.
@@ -163,8 +176,18 @@ then **Capture current** to compare the visible canvas. When the window lacks
 image readback, including native Wayland, use **Load expected PNG** and
 **Load actual PNG**. Review the pixel count and highlighted differences,
 or use **2×** to magnify them. A size mismatch is reported separately.
-**Accept actual** replaces only the session reference. For durable CI
-baselines use [portable testing](portable_testing.md).
+Use **Pin reference** to retain the first image while switching variants,
+themes or viewports. Side by side displays both frames and the diff. Overlay
+blends matching dimensions; Wipe moves the boundary between images. Adjust
+the slider and channel tolerance to inspect differences.
+
+**Accept actual** replaces only the session reference. **Approve baseline**
+atomically writes the current actual PNG to `GPUI_STORYBOOK_BASELINES` or
+`.gpui-storybook/baselines` using the URL-safe unpadded Base64 story key.
+**Load baseline** restores it. Use separate directories per environment
+and viewport. The CLI review expects 1200 × 850 physical pixels; load a
+candidate from its report to approve that size. The [portable matrix
+store](portable_testing.md) uses independent case IDs and acceptance policy.
 
 ## Run story scenarios
 
@@ -193,6 +216,21 @@ steps. The paused runner retains the automation lease. Moving the story frame
 can invalidate pointer coordinates and stop a debug session. The replay icon
 beside a step starts a new fixture and repeats the prefix through that step.
 Partial replays omit final assertions and capture.
+
+### Record manual inputs
+
+Open Scenarios, choose **Record inputs**, exercise the story, and choose
+**Stop recording**. Replay starts from a fresh fixture. **Copy Rust** gives a
+a typed `StoryScenario` expression for your declarations. The recorder uses
+explicit semantic targets where available, otherwise relative coordinates.
+It records clicks, drags, navigation keys and delivered scroll events. Enable
+`driver` for Kit text-input value changes and drag replay. Text recording
+uses exposed values rather than raw printable keystrokes. Begin from a clean
+fixture and review the text and controls before sharing. The recorder does
+not infer business assertions or reproduce IME composition.
+
+The panel shows recent fresh fixture outcomes and durations. Failed desktop
+interactions can write reproduction bundles as described in [automation](automation.md).
 
 ## Inspect actions and key bindings
 

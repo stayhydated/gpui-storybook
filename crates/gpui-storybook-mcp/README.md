@@ -29,6 +29,11 @@ without switching stories. `changed_files` matches registration source and
 declared dependency paths. With interaction enabled, `storybook_inspect_story`
 lists rendered sections, callback events and Kit findings, and
 `storybook_run_suite` runs fresh scenarios and reports individual failures.
+An empty selection returns an error. Interaction-enabled galleries also offer
+`storybook_workshop` for recording and debugger commands, `storybook_watch` for
+cursor-based updates, `storybook_affected` for reverse Cargo dependencies and
+`storybook_compare` for local PNGs. Set `GPUI_STORYBOOK_ARTIFACTS` to save
+failure snapshots and reproduction data.
 
 Gallery captures wait for the requested story canvas dimensions and exclude gallery
 chrome from the PNG. Explicit paired dimensions override named viewports.

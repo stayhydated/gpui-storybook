@@ -93,6 +93,15 @@ application host is explicitly stopped.
 ## MCP tools
 
 - `storybook_list_stories`
+- `storybook_affected` (interaction capability; `changed_files` plus reverse
+  dependencies from the offline locked Cargo graph)
+- `storybook_compare` (interaction capability; `expected_path`, `actual_path`,
+  optional new `diff_path`, `tolerance`, `max_different_pixels`; check `passed`)
+- `storybook_workshop` (interaction capability; `request.action` is `debug`,
+  `step`, `resume`, `stop`, `status`, `check_keyboard`, `start_recording`,
+  `stop_recording`, `read_recording` or `replay_recording`)
+- `storybook_watch` (interaction capability; pass `after` and `timeout_ms`
+  for bounded subscriptions; rediscover state on `missed`)
 - `storybook_read_docs` (optional `story_key`, `tag`, `query`, `changed_files`;
   matches source and declared dependencies, without navigation)
 - `storybook_inspect_story` (interaction capability; rendered `sections`,
@@ -122,6 +131,12 @@ application host is explicitly stopped.
   exact semantic `postconditions` before capture)
 
 Use advertised typed fields. Width and height are optional only as a pair.
+Empty suites return an error. The `gpui-storybook-cli` binary takes
+`--host PATH`, with `list`, `docs`, `affected`, `inspect`, `test`, `run`,
+`capture`, `compare`, `review`, `record`, `record-inputs` and `replay`.
+`--artifacts DIR` enables failure bundles. For native Wayland readback use
+the isolated example build printed by `python3 scripts/wayland-readback.py`.
+The standard Linux automation host still defaults to offscreen WGPU.
 Control operations use tagged `ControlValue` objects shared with the UI:
 
 ```json

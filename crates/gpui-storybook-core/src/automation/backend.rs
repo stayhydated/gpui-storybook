@@ -25,6 +25,7 @@ impl AutomationBackend for StorybookAutomation {
             Documentation,
             AutomationCapability::StoryInspection,
             ScenarioSuite,
+            Workshop,
         ];
         if self.recorder.is_some() {
             capabilities.push(ScenarioRecording);
@@ -38,6 +39,18 @@ impl AutomationBackend for StorybookAutomation {
             capabilities.push(InteractionCapture);
         }
         AutomationCapabilities::new(capabilities)
+    }
+    fn updates(&self, after: u64, timeout_ms: u32) -> BackendFuture<'_, WorkshopUpdates> {
+        Box::pin(async move { Ok(self.changes(after, timeout_ms).await) })
+    }
+    fn workshop(&self, request: WorkshopRequest) -> BackendFuture<'_, WorkshopSnapshot> {
+        Box::pin(async move {
+            let (response, receiver) = self.live_command_channel()?;
+            self.command_tx
+                .send(StorybookAutomationCommand::Workshop { request, response })
+                .map_err(|_| StorybookAutomationError::NoLiveHost)?;
+            receive_host_response(receiver).await
+        })
     }
     fn documentation(&self) -> BackendFuture<'_, Vec<StoryDocumentation>> {
         Box::pin(async move {

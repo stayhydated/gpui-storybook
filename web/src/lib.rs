@@ -3,7 +3,7 @@ use stayhydated_dioxus::{Project, ProjectSite, StayhydatedEmbeddedDemoProjectApp
 
 const PROJECT: Project = Project::new(
     "gpui-storybook",
-    "Build GPUI components with live controls, layout guides and shareable previews. Step through scenarios, review callback events and compare PNGs. Drive debug windows with GPUI Kit, export scenario MP4s or use MCP to search docs, run tests and capture story regions on Linux, macOS and Windows.",
+    "Build GPUI components with live controls, layout guides and saved previews. Record interactions as Rust scenarios, step through tests and compare PNGs. Use GPUI Kit, MCP or the CLI to inspect stories and generate visual reports on Linux, macOS and Windows.",
 )
     .with_skill_command("npx skills add stayhydated/gpui-storybook");
 const SITE_URL: &str = "https://stayhydated.github.io/gpui-storybook/";

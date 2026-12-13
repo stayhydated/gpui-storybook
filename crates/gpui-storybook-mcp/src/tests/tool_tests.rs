@@ -22,7 +22,14 @@ fn tools_advertise_typed_inputs_outputs_and_annotations() {
 
     let list = find(TOOL_LIST_STORIES);
     assert_eq!(find(TOOL_READ_DOCS)["annotations"]["readOnlyHint"], true);
-    for name in [TOOL_RUN_SUITE, TOOL_INSPECT_STORY] {
+    for name in [
+        TOOL_RUN_SUITE,
+        TOOL_INSPECT_STORY,
+        TOOL_WORKSHOP,
+        TOOL_WATCH,
+        TOOL_AFFECTED,
+        TOOL_COMPARE,
+    ] {
         assert!(tools.iter().all(|tool| tool["name"] != name));
     }
     assert_eq!(list["inputSchema"]["additionalProperties"], false);

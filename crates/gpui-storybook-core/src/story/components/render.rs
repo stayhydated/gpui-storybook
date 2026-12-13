@@ -1,7 +1,11 @@
 use super::*;
 
 impl Render for StoryContainer {
-    fn render(&mut self, _: &mut Window, cx: &mut gpui_kit::Context<Self>) -> impl IntoElement {
+    fn render(
+        &mut self,
+        window: &mut Window,
+        cx: &mut gpui_kit::Context<Self>,
+    ) -> impl IntoElement {
         let canvas_scroll_handle = self.scroll_handle.clone();
         let story_scroll_handle = self.story_scroll_handle.clone();
         let story_key = self.story_key_label().map(str::to_owned);
@@ -72,7 +76,12 @@ impl Render for StoryContainer {
                                         .min_w_full()
                                         .min_h_full()
                                         .p_4()
-                                        .child(story),
+                                        .child(crate::storybook_window_ui::decorate(
+                                            story_key.as_deref().unwrap_or_default(),
+                                            story.into_any_element(),
+                                            window,
+                                            cx,
+                                        )),
                                 ),
                         )
                         .child(

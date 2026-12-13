@@ -4,6 +4,7 @@ members = [
   "crates/gpui-storybook-automation",
   "crates/gpui-storybook-automation-gpui",
   "crates/gpui-storybook",
+  "crates/gpui-storybook-cli",
   "crates/gpui-storybook-core",
   "crates/gpui-storybook-macros",
   "crates/gpui-storybook-mcp",
@@ -96,6 +97,7 @@ unic-langid = "0.9.6"
 url = "2.5.9"
 wasm-bindgen = "0.2.130"
 web = { path = "web" }
+web-time = "1"
 
 [workspace.lints.rust]
 future_incompatible = "deny"

@@ -375,14 +375,20 @@ impl Gallery {
                     .when(!docs.is_empty() && docs != description, |this| {
                         this.child(docs.to_owned())
                     })
-                    .when_some(story.example_code.clone(), |this, code| {
+                    .when_some(story.source_preview(), |this, code| {
                         this.child(heading("Example")).child(
                             h_flex()
                                 .p_3()
                                 .rounded_md()
                                 .bg(cx.theme().muted)
                                 .gap_2()
-                                .child(div().flex_1().min_w_0().child(code.clone()))
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .font_family(cx.theme().mono_font_family.clone())
+                                        .child(super::source::highlight(code.clone(), cx)),
+                                )
                                 .child(
                                     Clipboard::new("copy-example")
                                         .value(code)

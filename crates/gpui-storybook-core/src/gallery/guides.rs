@@ -1,7 +1,7 @@
 use super::*;
 use gpui_kit::{BorderStyle, Bounds, canvas, fill, outline, point, size};
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Eq, PartialEq)]
 pub(super) enum Guide {
     Off,
     Grid,

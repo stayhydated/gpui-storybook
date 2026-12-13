@@ -74,6 +74,22 @@ impl Gallery {
                 .relative()
                 .overflow_hidden()
                 .bg(super::surface(cx))
+                .when(self.workbench.read(cx).recording(), |this| {
+                    let down = self.workbench.clone();
+                    let up = down.clone();
+                    let keys = down.clone();
+                    let scroll = down.clone();
+                    this.capture_any_mouse_down(move |e, w, cx| {
+                        down.update(cx, |p, cx| p.record_down(e, w, cx))
+                    })
+                    .capture_any_mouse_up(move |e, w, cx| {
+                        up.update(cx, |p, cx| p.record_up(e, w, cx))
+                    })
+                    .capture_key_down(move |e, w, cx| {
+                        keys.update(cx, |p, cx| p.record_key(e, w, cx))
+                    })
+                    .on_scroll(move |e, w, cx| scroll.update(cx, |p, cx| p.record_scroll(e, w, cx)))
+                })
                 .child(story.clone())
                 .when(self.guides != super::guides::Guide::Off, |this| {
                     this.on_mouse_move(cx.listener(|_, _, _, cx| cx.notify()))
@@ -139,8 +155,9 @@ impl Render for Gallery {
                                 .size_full()
                                 .debug_selector(|| "gallery-bottom-workbench".to_owned())
                                 .on_prepaint(move |bounds, _, cx| {
-                                    gallery.update(cx, |this, _| {
+                                    gallery.update(cx, |this, cx| {
                                         this.bottom_height = bounds.size.height;
+                                        this.save_layout(cx);
                                     })
                                 })
                                 .child(self.workbench.clone()),
@@ -150,7 +167,7 @@ impl Render for Gallery {
         } else {
             preview
         };
-        h_resizable(format!("gallery-container-{left}-{right}"))
+        let panes = h_resizable(format!("gallery-container-{left}-{right}"))
             .when(left, |this| {
                 let gallery = cx.entity();
                 let filtered = self.filtered_indices(cx);
@@ -164,8 +181,9 @@ impl Render for Gallery {
                                 .size_full()
                                 .debug_selector(|| "gallery-left-sidebar".to_owned())
                                 .on_prepaint(move |bounds, _, cx| {
-                                    gallery.update(cx, |this, _| {
+                                    gallery.update(cx, |this, cx| {
                                         this.left_sidebar_width = bounds.size.width;
+                                        this.save_layout(cx);
                                     })
                                 })
                                 .child(self.render_story_sidebar(&filtered, cx)),
@@ -185,13 +203,21 @@ impl Render for Gallery {
                                 .size_full()
                                 .debug_selector(|| "gallery-right-sidebar".to_owned())
                                 .on_prepaint(move |bounds, _, cx| {
-                                    gallery.update(cx, |this, _| {
+                                    gallery.update(cx, |this, cx| {
                                         this.right_sidebar_width = bounds.size.width;
+                                        this.save_layout(cx);
                                     })
                                 })
                                 .child(self.workbench.clone()),
                         ),
                 )
+            });
+        div()
+            .relative()
+            .size_full()
+            .child(panes)
+            .when(self.palette.open || self.save_dialog, |this| {
+                this.child(self.render_palette(cx))
             })
     }
 }
