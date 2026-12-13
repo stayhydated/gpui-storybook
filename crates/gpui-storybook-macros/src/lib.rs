@@ -21,6 +21,9 @@
 //! that makes duplicate generated keys in the same package fail to build. Rustdoc
 //! comments and static control shape metadata are captured for the static
 //! catalog; localized titles and runtime defaults remain live-story values.
+//! Both registration styles defer scenario discovery until a host prepares
+//! an instance. A portable recorder can inspect the scenario's presentation
+//! before creating the window, without building a throwaway view.
 //!
 //! `#[derive(StoryControls)]` generates typed metadata, reads, and setters for
 //! explicitly marked fields. It infers `bool`, `i8` through `i64`, `isize`,

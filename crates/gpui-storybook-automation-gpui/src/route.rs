@@ -1,6 +1,6 @@
 //! Compact registration of application-owned routes.
 
-use gpui_storybook_automation::{StoryDefaultSize, StoryScenarioSnapshot, StorySnapshot};
+use gpui_storybook_automation::{StoryDefaultSize, StoryScenario, StorySnapshot};
 
 /// Metadata for an embedded application route. The key is also its capture route.
 /// Applications own route selection and scenario fixture policy.
@@ -21,7 +21,7 @@ pub struct EmbeddedRoute {
     #[builder(default)]
     source_line: u32,
     #[builder(default)]
-    scenarios: Vec<StoryScenarioSnapshot>,
+    scenarios: Vec<StoryScenario>,
 }
 
 impl EmbeddedRoute {
@@ -38,7 +38,7 @@ impl EmbeddedRoute {
     }
 
     /// Declare fresh-fixture scenarios owned by this route.
-    pub fn with_scenarios(mut self, scenarios: Vec<StoryScenarioSnapshot>) -> Self {
+    pub fn with_scenarios(mut self, scenarios: Vec<StoryScenario>) -> Self {
         self.scenarios = scenarios;
         self
     }
@@ -69,7 +69,7 @@ mod tests {
 
     #[test]
     fn compact_route_retains_identity_source_and_scenarios() {
-        let scenario = StoryScenarioSnapshot::new("edit", "Edit");
+        let scenario = StoryScenario::new("edit", "Edit");
         let expected_line = line!() + 1;
         let route = EmbeddedRoute::new("account", "Account").with_scenarios(vec![scenario.clone()]);
         let snapshot: StorySnapshot = route.into();

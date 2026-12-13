@@ -123,6 +123,24 @@ fn request_validation_enforces_batch_limits_before_dispatch() {
 }
 
 #[test]
+fn drags_validate_both_endpoints_and_require_explicit_support() {
+    let drag = |from, to| request(vec![StoryInteractionStep::PointerDrag { from, to }]);
+    let start = StoryPoint {
+        space: StoryPointSpace::Normalized,
+        x: 0.0,
+        y: 0.0,
+    };
+    let outside = StoryPoint { x: 1.1, ..start };
+    assert!(validate_interaction_request(&drag(start, outside)).is_err());
+    assert!(validate_interaction_request(&drag(outside, start)).is_err());
+    let mut backend = AutomationCapabilities::new([AutomationCapability::Pointer]);
+    let valid = drag(start, StoryPoint { y: 1.0, ..start });
+    assert!(backend.validate_interaction(&valid).is_err());
+    backend.insert(AutomationCapability::PointerDrag);
+    backend.validate_interaction(&valid).unwrap();
+}
+
+#[test]
 fn postcondition_validation_rejects_ambiguous_or_unbounded_assertions() {
     let mut request = request(vec![StoryInteractionStep::FocusNext {}]);
     request.postconditions = vec![StoryInteractionPostcondition::new("", Value::Null)];

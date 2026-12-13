@@ -54,3 +54,7 @@ pub struct CloseWindow;
 #[derive(Action, Clone, Debug, Default, Eq, PartialEq)]
 #[action(namespace = story)]
 pub struct ToggleSearch;
+
+#[derive(Action, Clone, Debug, Default, Eq, PartialEq)]
+#[action(namespace = story, no_json)]
+pub(crate) struct CyclePane(pub bool);

@@ -50,21 +50,12 @@ impl EmbeddedRoot for NavigationRoot {
 
 #[gpui_kit::test]
 fn minimal_consumer_exposes_navigation_and_optional_defaults(cx: &mut gpui_kit::TestAppContext) {
-    let (window, root) = cx.update(|cx| {
-        let mut root = None;
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                let view = cx.new(|_| NavigationRoot {
-                    route: "account",
-                    revision: 0,
-                    available: false,
-                });
-                root = Some(view.clone());
-                view
-            })
-            .unwrap();
-        (window, root.unwrap())
+    let window = cx.add_window(|_, _| NavigationRoot {
+        route: "account",
+        revision: 0,
+        available: false,
     });
+    let root = window.entity(cx).unwrap();
     cx.update_window(window.into(), |_, window, cx| {
         let attachment = GpuiHostAttachment::attach(
             &root,

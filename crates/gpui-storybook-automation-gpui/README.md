@@ -8,6 +8,12 @@ Register compact `EmbeddedRoute` metadata and advertise supported capabilities.
 Rendered regions, semantic targets, and public values use the application's
 live state. Each window owns its registry; a new root frame clears stale route
 metadata. Invalidate window regions before replacing a surface.
+`rendered_sections` lists section keys from the last root prepaint. Interactive
+hosts can install a `StepHook` on a prepared interaction. Each pause transfers
+one continuation holding the operation lease; step, continue or stop it once.
+With `driver`, matching Kit IDs and bounds enrich explicit targets with
+observed state. Hidden or disabled matches reject clicks. The `PointerDrag`
+capability enables Kit's primary-button drag between validated route points.
 
 `AttachedInteraction` validates the entire batch before dispatch. Keystrokes
 send both press and release events so native controls finish their activation.

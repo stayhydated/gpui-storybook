@@ -44,6 +44,9 @@ impl Render for StoryContainer {
             .relative()
             .flex_none()
             .bg(background)
+            .when(is_responsive && self.workbench_state.is_some(), |this| {
+                this.shadow_sm()
+            })
             .debug_selector(|| "story-canvas".to_owned())
             .map(|this| match viewport_size {
                 Some(size) => this.w(size.width).h(size.height),

@@ -23,17 +23,97 @@ impl Gallery {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // The automation host must be able to prepaint the actual story route.
+        if matches!(
+            &command,
+            StorybookAutomationCommand::CaptureCurrentStory { .. }
+                | StorybookAutomationCommand::RunSteps { .. }
+        ) {
+            self.guides = super::guides::Guide::Off;
+        }
+        if self.docs
+            && matches!(
+                &command,
+                StorybookAutomationCommand::OpenStory { .. }
+                    | StorybookAutomationCommand::Inspect { .. }
+                    | StorybookAutomationCommand::CaptureCurrentStory { .. }
+                    | StorybookAutomationCommand::ListInteractionTargets { .. }
+                    | StorybookAutomationCommand::ReadSemanticValues { .. }
+                    | StorybookAutomationCommand::RunSteps { .. }
+            )
+        {
+            self.docs = false;
+            cx.notify();
+        }
         match command {
-            StorybookAutomationCommand::OpenStory { key, response, .. } => {
+            StorybookAutomationCommand::Documentation { response } => {
+                let _ = response.send(Ok(self.documentation(cx)));
+            },
+            StorybookAutomationCommand::Inspect { response } => {
+                let state = self.workbench_state.clone();
+                after_gallery_draw(window, move |window| {
+                    window.on_next_frame(move |window, cx| {
+                        let result = state
+                            .read(cx)
+                            .active_story()
+                            .map(|entity| super::inspection::inspect(entity.read(cx), window, cx))
+                            .ok_or(StorybookAutomationError::NoActiveStory);
+                        let _ = response.send(result);
+                    })
+                });
+            },
+            StorybookAutomationCommand::OpenStory {
+                key,
+                response,
+                _operation,
+            } => {
                 let result = self.set_active_story_by_key(&key, cx);
                 if result.is_ok() {
+                    self.reveal_selection(window, cx);
                     self.sync_story_activation(window, cx);
+                    if !key.contains('/')
+                        && let Some(story) = &self.activated_story
+                    {
+                        story.read(cx).scroll_to_origin();
+                    }
                 }
                 cx.notify();
+                if result.is_ok() && key.contains('/') {
+                    let automation = self.automation.clone().unwrap();
+                    after_gallery_draw(window, move |window| {
+                        window.on_next_frame(move |window, cx| {
+                            let result =
+                                if crate::capture_region::capture_region_bounds(&key, window, cx)
+                                    .is_some()
+                                {
+                                    crate::capture_region::scroll_capture_region_into_view(
+                                        &key, window, cx,
+                                    );
+                                    window.refresh();
+                                    result
+                                } else {
+                                    if automation
+                                        .current_story()
+                                        .story
+                                        .is_some_and(|s| s.capture_route_id == key)
+                                    {
+                                        let _ = automation
+                                            .confirm_current_story(capture_route_story_key(&key));
+                                    }
+                                    Err(StorybookAutomationError::StoryNotFound { key })
+                                };
+                            drop(_operation);
+                            let _ = response.send(result);
+                        });
+                    });
+                    return;
+                }
+                drop(_operation);
                 let _ = response.send(result);
             },
             StorybookAutomationCommand::CaptureCurrentStory {
                 request_id,
+                frame,
                 request,
                 response,
                 operation,
@@ -42,13 +122,7 @@ impl Gallery {
                 match self.prepare_capture_current_story(&request, window, cx) {
                     Ok(story) => {
                         schedule_story_capture(
-                            request_id,
-                            request,
-                            story,
-                            response,
-                            operation,
-                            quit_after_capture,
-                            window,
+                            request_id, request, story, response, operation, frame, window,
                         );
                     },
                     Err(error) => {
@@ -97,12 +171,16 @@ impl Gallery {
                     .ok_or(StorybookAutomationError::NoActiveStory);
                 match result {
                     Ok(story) => {
-                        crate::automation::interaction::schedule_interaction_target_listing(
-                            story,
-                            response,
-                            std::rc::Rc::new(crate::automation::capture::DesktopCaptureProvider),
-                            window,
-                        );
+                        after_gallery_draw(window, move |window| {
+                            crate::automation::interaction::schedule_interaction_target_listing(
+                                story,
+                                response,
+                                std::rc::Rc::new(
+                                    crate::automation::capture::DesktopCaptureProvider,
+                                ),
+                                window,
+                            )
+                        });
                     },
                     Err(error) => {
                         let _ = response.send(Err(error));
@@ -117,9 +195,9 @@ impl Gallery {
                     .or_else(|| self.active_story_snapshot(cx))
                     .ok_or(StorybookAutomationError::NoActiveStory);
                 match result {
-                    Ok(story) => {
+                    Ok(story) => after_gallery_draw(window, move |window| {
                         crate::automation::schedule_semantic_value_read(story, response, window)
-                    },
+                    }),
                     Err(error) => {
                         let _ = response.send(Err(error));
                     },
@@ -127,6 +205,7 @@ impl Gallery {
             },
             StorybookAutomationCommand::RunSteps {
                 request_id,
+                debug,
                 request,
                 fresh_story,
                 response,
@@ -144,6 +223,7 @@ impl Gallery {
                     )?;
                     if let Some(route) = &request.story_key {
                         self.set_active_story_by_key(route, cx)?;
+                        self.reveal_selection(window, cx);
                     }
                     self.sync_story_activation(window, cx);
                     if fresh_story {
@@ -191,22 +271,27 @@ impl Gallery {
                         if response.is_closed() {
                             return;
                         }
-                        crate::automation::interaction::schedule_story_interaction(
-                            crate::automation::interaction::PreparedStoryInteraction::builder()
-                                .provider(std::rc::Rc::new(
-                                    crate::automation::capture::DesktopCaptureProvider,
-                                ))
-                                .request_id(request_id)
-                                .story(story)
-                                .steps(steps)
-                                .postconditions(postconditions)
-                                .maybe_capture(capture)
-                                .response(response)
-                                .progress(progress)
-                                .operation(operation)
-                                .build(),
-                            window,
-                        );
+                        let hook = debug
+                            .then(|| StoryWorkbench::step_hook(&self.workbench, story.key.clone()));
+                        after_gallery_draw(window, move |window| {
+                            crate::automation::interaction::schedule_story_interaction(
+                                crate::automation::interaction::PreparedStoryInteraction::builder()
+                                    .maybe_step_hook(hook)
+                                    .provider(std::rc::Rc::new(
+                                        crate::automation::capture::DesktopCaptureProvider,
+                                    ))
+                                    .request_id(request_id)
+                                    .story(story)
+                                    .steps(steps)
+                                    .postconditions(postconditions)
+                                    .maybe_capture(capture)
+                                    .response(response)
+                                    .progress(progress)
+                                    .operation(operation)
+                                    .build(),
+                                window,
+                            )
+                        });
                     },
                     Err(error) => {
                         let _ = response.send(Err(error));
@@ -215,4 +300,15 @@ impl Gallery {
             },
         }
     }
+}
+
+// GPUI invokes next-frame callbacks *before* drawing. Arm the executor's
+// first callback from the next frame so it sees the newly selected route,
+// even when the client sends a query immediately after navigation.
+fn after_gallery_draw(window: &mut Window, schedule: impl FnOnce(&mut Window) + 'static) {
+    window.refresh();
+    window.on_next_frame(move |window, _| {
+        schedule(window);
+        window.refresh();
+    });
 }

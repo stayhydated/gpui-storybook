@@ -1,9 +1,6 @@
-//! MCP tools over a host-owned [`AutomationBackend`] on Linux and macOS.
+//! MCP tools over a host-owned [`AutomationBackend`] on Linux, macOS and Windows.
 //!
-//! This crate supports Linux and macOS. Windows and other targets produce a
-//! compile-time error. Linux launch commands use the Fakeland launcher.
-//! macOS launch commands use Cargo directly and capture through GPUI's native
-//! image renderer.
+//! Generated commands launch Cargo directly on all supported platforms.
 //!
 //! Tools can navigate stable routes, read/set/reset the selected story's typed
 //! controls, read or wait for route-local structured application values, apply
@@ -26,17 +23,14 @@
 //! this crate. Capture launches use disabled storage plus deterministic light,
 //! `Default Light`, and fallback-language overrides. Stdio-only launches use
 //! the same presentation with temporary storage, preventing automation from
-//! overwriting persistent interactive choices. On Linux, generated launch
-//! commands run the Wayland application on a private Fakeland display
-//! so GPUI receives compositor-driven frame callbacks without a physical display.
+//! overwriting persistent interactive choices. The facade's `run_storybook`
+//! uses an offscreen gallery for Linux stdio and startup PNG jobs.
 //! MCP servers retain the shared automation backend for the complete live-host
 //! lifetime; completing an automation call never requests application
 //! shutdown.
 
-#[cfg(not(any(target_os = "linux", target_os = "macos")))]
-compile_error!(
-    "gpui-storybook-mcp supports Linux and macOS; Windows and other targets are unsupported"
-);
+#[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
+compile_error!("gpui-storybook-mcp supports Linux, macOS and Windows");
 
 pub use gpui_storybook_automation as automation;
 pub use gpui_storybook_automation::*;
@@ -48,8 +42,8 @@ mod tools;
 pub mod capture;
 
 pub use capture::{
-    CaptureLaunchEnv, StorybookCaptureConfig, StorybookCaptureSession, capture_catalog,
-    capture_requested, read_capture_session, start_capture_session, start_capture_session_from_env,
+    CaptureLaunchEnv, CaptureRouteId, CaptureSession, capture_catalog, capture_job_from_env,
+    capture_requested, read_capture_session, run_capture_session,
 };
 pub use error::StorybookMcpError;
 pub use server::{
@@ -58,11 +52,11 @@ pub use server::{
 };
 pub use tools::{
     TOOL_CAPTURE_CURRENT_STORY, TOOL_CAPTURE_LAUNCH_ENV, TOOL_CLICK_TARGET, TOOL_CURRENT_STORY,
-    TOOL_GET_STORY, TOOL_LIST_ACTIONS, TOOL_LIST_INTERACTION_TARGETS, TOOL_LIST_SCENARIOS,
-    TOOL_LIST_STORIES, TOOL_OPEN_STORY, TOOL_READ_CONTROLS, TOOL_READ_SEMANTIC_VALUES,
-    TOOL_READ_VALUE, TOOL_RESET_CONTROL, TOOL_RUN_SCENARIO, TOOL_RUN_STEPS, TOOL_SET_CONTROL,
-    TOOL_WAIT_FOR_VALUE, register_tools, register_tools_with_options, tool_registry,
-    tool_registry_with_options,
+    TOOL_GET_STORY, TOOL_INSPECT_STORY, TOOL_LIST_ACTIONS, TOOL_LIST_INTERACTION_TARGETS,
+    TOOL_LIST_SCENARIOS, TOOL_LIST_STORIES, TOOL_OPEN_STORY, TOOL_READ_CONTROLS, TOOL_READ_DOCS,
+    TOOL_READ_SEMANTIC_VALUES, TOOL_READ_VALUE, TOOL_RECORD_SCENARIO, TOOL_RESET_CONTROL,
+    TOOL_RUN_SCENARIO, TOOL_RUN_STEPS, TOOL_RUN_SUITE, TOOL_SET_CONTROL, TOOL_WAIT_FOR_VALUE,
+    register_tools, register_tools_with_options, tool_registry, tool_registry_with_options,
 };
 
 pub const STDIO_ENV_VAR: &str = "GPUI_STORYBOOK_MCP_STDIO";
@@ -71,21 +65,21 @@ pub const ALLOW_INTERACTION_ENV_VAR: &str = "GPUI_STORYBOOK_MCP_ALLOW_INTERACTIO
 pub mod prelude {
     pub use super::{
         ALLOW_INTERACTION_ENV_VAR, AutomationBackend, AutomationCapabilities, AutomationCapability,
-        CaptureLaunchEnv, DEFAULT_INTERACTION_POSTCONDITION_FRAMES, MAX_INTERACTION_POSTCONDITIONS,
-        MAX_INTERACTION_STEPS, MAX_INTERACTION_TEXT_BYTES, MAX_INTERACTION_WAITED_FRAMES,
-        SharedAutomationBackend, StoryActionSnapshot, StoryCaptureSnapshot, StoryCurrentSnapshot,
-        StoryDefaultSize, StoryInteractionCaptureRequest, StoryInteractionDispatch,
-        StoryInteractionObservation, StoryInteractionPostcondition,
-        StoryInteractionPostconditionSnapshot, StoryInteractionRequest, StoryInteractionSnapshot,
-        StoryInteractionStep, StoryInteractionTargetBounds, StoryInteractionTargetSnapshot,
+        CaptureLaunchEnv, CaptureRouteId, CaptureSession, DEFAULT_INTERACTION_POSTCONDITION_FRAMES,
+        MAX_INTERACTION_POSTCONDITIONS, MAX_INTERACTION_STEPS, MAX_INTERACTION_TEXT_BYTES,
+        MAX_INTERACTION_WAITED_FRAMES, SharedAutomationBackend, StoryActionSnapshot,
+        StoryCaptureSnapshot, StoryCurrentSnapshot, StoryDefaultSize,
+        StoryInteractionCaptureRequest, StoryInteractionDispatch, StoryInteractionObservation,
+        StoryInteractionPostcondition, StoryInteractionPostconditionSnapshot,
+        StoryInteractionRequest, StoryInteractionSnapshot, StoryInteractionStep,
+        StoryInteractionTargetBounds, StoryInteractionTargetSnapshot,
         StoryInteractionTargetsSnapshot, StoryModifier, StoryModifiers, StoryMouseButton,
-        StoryPoint, StoryPointSpace, StoryScenarioRunSnapshot, StoryScenarioSnapshot,
-        StoryScenarioStep, StoryScenariosSnapshot, StoryScreenshotRequest,
-        StorySemanticValueSnapshot, StorySemanticValuesSnapshot, StorySnapshot,
-        StorybookAutomationError, StorybookCaptureConfig, StorybookCaptureSession,
-        StorybookMcpServerOptions, StorybookStdioCompletion, capture_catalog, read_capture_session,
-        server, server_with_options, start_capture_session, start_capture_session_from_env,
-        start_stdio, stdio_requested,
+        StoryPoint, StoryPointSpace, StoryScenario, StoryScenarioRunSnapshot, StoryScenarioStep,
+        StoryScenariosSnapshot, StoryScreenshotRequest, StorySemanticValueSnapshot,
+        StorySemanticValuesSnapshot, StorySnapshot, StorybookAutomationError,
+        StorybookMcpServerOptions, StorybookStdioCompletion, capture_catalog, capture_job_from_env,
+        read_capture_session, run_capture_session, server, server_with_options, start_stdio,
+        stdio_requested,
     };
 }
 

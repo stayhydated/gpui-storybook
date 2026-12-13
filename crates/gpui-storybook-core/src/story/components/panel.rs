@@ -32,19 +32,8 @@ impl BasePanel for StoryContainer {
     fn set_active(&mut self, active: bool, window: &mut Window, cx: &mut gpui_kit::Context<Self>) {
         tracing::debug!(panel = %self.name, active, "Storybook panel activation changed");
         self.is_active = active;
-        if active
-            && let Some(state) = self
-                .workbench_state
-                .as_ref()
-                .and_then(gpui_kit::WeakEntity::upgrade)
-        {
-            let story = cx.entity();
-            // Panel activation updates this entity while the dock group is
-            // synchronizing its selection. Defer the workbench update so it
-            // can inspect the story after the current entity lease is released.
-            window.defer(cx, move |_, cx| {
-                state.update(cx, |state, cx| state.set_active_story(Some(story), cx));
-            });
+        if active {
+            self.activate_workbench(window, cx);
         }
         if let Some(on_active) = self.on_active
             && let Some(story) = self.story.clone()

@@ -16,9 +16,11 @@ ignored = [ "gpui" ]
 capture = [ "gpui-storybook-core/capture" ]
 default = [ "capture" ]
 performance = [ "dep:gpui", "gpui/profiler" ]
+video = [ "capture", "dep:frame-capture-video" ]
 
 [dependencies]
 anyhow = { workspace = true }
+frame-capture-video = { optional = true, workspace = true }
 gpui = { optional = true, workspace = true }
 gpui-kit = { features = [ "test-support" ], workspace = true }
 gpui-storybook-core = { workspace = true }
@@ -29,7 +31,7 @@ gpui_platform = { features = [
   "wayland",
   "x11",
 ], workspace = true }
-gpui_wgpu = { features = [ "font-kit" ], workspace = true }
+gpui_wgpu = { features = [ "font-kit", "test-support" ], workspace = true }
 image = { workspace = true }
 inventory = { workspace = true }
 same-file = "1.0.6"

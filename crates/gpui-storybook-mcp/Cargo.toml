@@ -1,6 +1,6 @@
 [package]
 name = "gpui-storybook-mcp"
-description = "MCP integration for gpui-storybook automation and capture on Linux and macOS."
+description = "Desktop MCP integration for GPUI Storybook automation and capture."
 version.workspace = true
 rust-version.workspace = true
 edition.workspace = true

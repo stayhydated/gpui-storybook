@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 use component_shape_mcp::{McpJsonSchema, McpSchema, McpToolError, McpToolInput};
 use gpui_storybook_automation::{
     ControlValue, StoryActionSnapshot, StoryInteractionCaptureRequest, StoryInteractionStep,
-    StoryScenarioSnapshot, StorySemanticValueSnapshot, StorySnapshot, StoryViewportPreset,
+    StoryScenario, StorySemanticValueSnapshot, StorySnapshot, StoryViewportPreset,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -35,11 +35,75 @@ pub(crate) struct ListStoriesOutput {
     pub(crate) stories: Vec<StorySnapshot>,
 }
 
+#[derive(Clone, Debug, component_shape_mcp::McpToolInput)]
+pub(crate) struct DocsInput {
+    /// Restrict to an enabled concrete story.
+    pub(crate) story_key: Option<String>,
+    /// Case-insensitive title, type, key, description or Rustdoc fragment.
+    pub(crate) query: Option<String>,
+    /// Match an exact tag, ignoring case.
+    pub(crate) tag: Option<String>,
+    /// Workspace-relative source or declared dependency paths. Matches any supplied path.
+    pub(crate) changed_files: Option<Vec<String>>,
+}
+
+#[derive(JsonSchema, Serialize)]
+pub(crate) struct DocsOutput {
+    pub(crate) stories: Vec<gpui_storybook_automation::StoryDocumentation>,
+}
+
+impl DocsInput {
+    pub(crate) fn filter(
+        self,
+        mut stories: Vec<gpui_storybook_automation::StoryDocumentation>,
+    ) -> DocsOutput {
+        let normalize = |path: &str| path.replace('\\', "/").trim_start_matches("./").to_owned();
+        let files = self.changed_files.map(|paths| {
+            paths
+                .iter()
+                .map(|path| normalize(path))
+                .collect::<std::collections::BTreeSet<_>>()
+        });
+        let query = self.query.unwrap_or_default().trim().to_lowercase();
+        stories.retain(|doc| {
+            let story = &doc.story;
+            let matches_text = query.is_empty()
+                || [
+                    &story.key,
+                    &story.title,
+                    &story.story_name,
+                    &story.description,
+                    &doc.rustdoc,
+                ]
+                .iter()
+                .any(|text| text.to_lowercase().contains(&query));
+            matches_text
+                && self.story_key.as_ref().is_none_or(|key| key == &story.key)
+                && self
+                    .tag
+                    .as_ref()
+                    .is_none_or(|tag| doc.tags.iter().any(|t| t.eq_ignore_ascii_case(tag)))
+                && files.as_ref().is_none_or(|files| {
+                    std::iter::once(&story.source_file)
+                        .chain(doc.dependencies.iter())
+                        .any(|file| files.contains(&normalize(file)))
+                })
+        });
+        DocsOutput { stories }
+    }
+}
+
+#[derive(Clone, Debug, component_shape_mcp::McpToolInput)]
+pub(crate) struct SuiteInput {
+    /// Optional exact root keys. Omit to run all enabled scenarios in catalog order.
+    pub(crate) story_keys: Option<Vec<String>>,
+}
+
 #[derive(JsonSchema, Serialize)]
 #[schemars(deny_unknown_fields)]
 pub(crate) struct ListScenariosOutput {
     pub(crate) story: StorySnapshot,
-    pub(crate) scenarios: Vec<StoryScenarioSnapshot>,
+    pub(crate) scenarios: Vec<StoryScenario>,
 }
 
 #[derive(JsonSchema, Serialize)]
@@ -61,6 +125,20 @@ pub(crate) struct RunScenarioInput {
     pub(crate) story_key: Option<String>,
     /// Stable scenario key from `storybook_list_scenarios`.
     pub(crate) scenario_key: String,
+}
+
+#[derive(Clone, Debug, component_shape_mcp::McpToolInput)]
+pub(crate) struct RecordScenarioInput {
+    /// Registered root story key.
+    pub(crate) story_key: String,
+    /// Scenario key from storybook_list_scenarios.
+    pub(crate) scenario_key: String,
+    /// Destination .mp4 path.
+    pub(crate) output_path: PathBuf,
+    /// Frame budget including setup and assertions (1–3600).
+    pub(crate) frames: u32,
+    /// Frames per second (1–120).
+    pub(crate) fps: u32,
 }
 
 #[derive(Debug, JsonSchema, PartialEq, Serialize)]
@@ -124,6 +202,11 @@ pub(crate) struct CaptureCurrentStoryInput {
 /// Run an ordered in-process interaction batch.
 #[derive(Clone, Debug, component_shape_mcp::McpToolInput)]
 pub(crate) struct RunStepsInput {
+    /// Initial canvas background and viewport before applying controls.
+    pub(crate) presentation: Option<SchemarsValue<gpui_storybook_automation::StoryPresentation>>,
+    /// Exact semantic assertions to check after the last step and before capture.
+    pub(crate) postconditions:
+        Option<Vec<SchemarsValue<gpui_storybook_automation::StoryInteractionPostcondition>>>,
     /// Stable story or substory route to open before interaction.
     pub(crate) story_key: Option<String>,
     /// Tagged `ControlValue` objects applied before interaction.

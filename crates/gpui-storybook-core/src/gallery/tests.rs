@@ -5,7 +5,8 @@ use crate::controls::{
 use crate::registry::{RegisteredStoryMetadata, StoryKey, StoryName};
 use crate::story::Story;
 use crate::storybook_window_ui::StorybookWindowUi;
-use gpui_kit::{Focusable, Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{Focusable, Modifiers, TestAppContext, VisualTestContext, point};
 use tokio::sync::oneshot;
 
 struct ControlledStory {
@@ -85,33 +86,38 @@ impl Story for ControlledStory {
 }
 
 #[gpui_kit::test]
-fn gallery_activates_selected_stories_and_their_fresh_scenario_instances(cx: &mut App) {
-    gpui_kit::init(cx);
-    cx.set_global(StoryActivations::default());
+async fn gallery_activates_selected_stories_and_their_fresh_scenario_instances(
+    cx: &mut TestAppContext,
+) {
+    cx.update(gpui_kit::init);
+    cx.update(|cx| cx.set_global(StoryActivations::default()));
     let automation = crate::automation::StorybookAutomation::new();
     let automation_for_view = automation.clone();
-    let window: gpui_kit::WindowHandle<Gallery> = cx
-        .open_window(Default::default(), move |window, cx| {
-            let stories = [("crate-One", "One"), ("crate-Two", "Two")]
-                .into_iter()
-                .map(|(key, name)| {
-                    let story = StoryContainer::panel::<ControlledStory>(window, cx);
-                    story.update(cx, |story, _| {
-                        story.set_registration_metadata(RegisteredStoryMetadata::new(
-                            StoryKey::new(key),
-                            StoryName::new(name),
-                            None,
-                            "crate",
-                            "/tmp/crate",
-                            "src/stories.rs",
-                            1,
-                        ));
-                    });
-                    story
-                })
-                .collect();
-            Gallery::view_with_automation(stories, None, automation_for_view, window, cx)
+    let window = cx
+        .update(|cx| {
+            cx.open_window(Default::default(), move |window, cx| {
+                let stories = [("crate-One", "One"), ("crate-Two", "Two")]
+                    .into_iter()
+                    .map(|(key, name)| {
+                        let story = StoryContainer::panel::<ControlledStory>(window, cx);
+                        story.update(cx, |story, _| {
+                            story.set_registration_metadata(RegisteredStoryMetadata::new(
+                                StoryKey::new(key),
+                                StoryName::new(name),
+                                None,
+                                "crate",
+                                "/tmp/crate",
+                                "src/stories.rs",
+                                1,
+                            ));
+                        });
+                        story
+                    })
+                    .collect();
+                Gallery::view_with_automation(stories, None, automation_for_view, window, cx)
+            })
         })
+        .await
         .expect("gallery opens");
     window
         .update(cx, |gallery, window, cx| {
@@ -173,29 +179,32 @@ fn story(
 }
 
 #[gpui_kit::test]
-fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
-    gpui_kit::init(cx);
+async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
     let automation = crate::automation::StorybookAutomation::new();
     let automation_for_view = automation.clone();
-    let window: gpui_kit::WindowHandle<Gallery> = cx
-        .open_window(Default::default(), move |window, cx| {
-            let button = story("crate-ButtonStory", "ButtonStory", "Button", window, cx);
-            let table = story("crate-TableStory", "TableStory", "Table", window, cx);
-            Gallery::view_with_automation(
-                vec![button, table],
-                Some("TableStory"),
-                automation_for_view,
-                window,
-                cx,
-            )
+    let window = cx
+        .update(|cx| {
+            cx.open_window(Default::default(), move |window, cx| {
+                let button = story("crate-ButtonStory", "ButtonStory", "Button", window, cx);
+                let table = story("crate-TableStory", "TableStory", "Table", window, cx);
+                Gallery::view_with_automation(
+                    vec![button, table],
+                    Some("TableStory"),
+                    automation_for_view,
+                    window,
+                    cx,
+                )
+            })
         })
+        .await
         .expect("gallery window should open");
 
     window
         .update(cx, |gallery, window, cx| {
             assert_eq!(gallery.active_index, Some(1));
             assert!(gallery.left_sidebar_visible);
-            assert!(gallery.right_sidebar_visible);
+            assert!(gallery.workbench_visible);
             assert!(gallery.workbench_state.read(cx).automation().is_some());
             assert_eq!(
                 gallery
@@ -225,6 +234,7 @@ fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
                 Err(StorybookAutomationError::StoryNotFound { key }) if key == "missing"
             ));
 
+            gallery.docs = true;
             let (response, mut result) = oneshot::channel();
             gallery.handle_automation_command(
                 StorybookAutomationCommand::OpenStory {
@@ -236,6 +246,10 @@ fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
                 },
                 window,
                 cx,
+            );
+            assert!(
+                !gallery.docs,
+                "opening a route should restore the live canvas"
             );
             assert_eq!(
                 result
@@ -251,6 +265,7 @@ fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
             let (response, mut result) = oneshot::channel();
             gallery.handle_automation_command(
                 StorybookAutomationCommand::RunSteps {
+                    debug: false,
                     request_id: 8,
                     request: crate::automation::StoryInteractionRequest {
                         story_key: Some("crate-ButtonStory".to_owned()),
@@ -292,6 +307,7 @@ fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
             drop(cancelled);
             gallery.handle_automation_command(
                 StorybookAutomationCommand::RunSteps {
+                    debug: false,
                     request_id: 9,
                     request: crate::automation::StoryInteractionRequest {
                         story_key: Some("crate-ButtonStory".to_owned()),
@@ -345,6 +361,7 @@ fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
             gallery.handle_automation_command(
                 StorybookAutomationCommand::CaptureCurrentStory {
                     request_id: 7,
+                    frame: frame_capture::CaptureFrame::new(1),
                     request: StoryScreenshotRequest::default(),
                     response,
                     operation: automation
@@ -362,46 +379,28 @@ fn gallery_selects_by_title_key_and_automation_command(cx: &mut App) {
         .expect("gallery should update");
 }
 
-fn exercise_capture_dimensions(app: &mut TestAppContext) {
+#[gpui_kit::test]
+fn capture_dimensions_override_preview_and_keep_chrome_outside_the_story(app: &mut TestAppContext) {
     let mut gallery = None;
-    let window = app.update(|cx| {
-        gpui_kit::init(cx);
-        cx.open_window(
-            gpui_kit::WindowOptions {
-                window_bounds: Some(gpui_kit::WindowBounds::Windowed(
-                    gpui_kit::Bounds::centered(None, gpui_kit::size(px(2600.), px(1600.)), cx),
-                )),
-                ..Default::default()
-            },
-            |window, cx| {
-                let view = cx.new(|cx| {
-                    let story = StoryContainer::panel::<ControlledStory>(window, cx);
-                    story.update(cx, |story, _| {
-                        story.set_registration_metadata(RegisteredStoryMetadata::new(
-                            StoryKey::new("crate-ControlledStory"),
-                            StoryName::new("ControlledStory"),
-                            None,
-                            "crate",
-                            "/tmp/crate",
-                            "src/controlled.rs",
-                            1,
-                        ));
-                    });
-                    Gallery::new(vec![story], None, None, window, cx)
-                });
-                gallery = Some(view.clone());
-                cx.new(|cx| {
-                    crate::story::StoryRoot::new(
-                        "Storybook",
-                        view,
-                        StorybookWindowUi::default(),
-                        window,
-                        cx,
-                    )
-                })
-            },
-        )
-        .expect("capture layout window should open")
+    app.update(gpui_kit::init);
+    let window = app.open_window(gpui_kit::size(px(2600.), px(1600.)), |window, cx| {
+        let view = cx.new(|cx| {
+            let story = StoryContainer::panel::<ControlledStory>(window, cx);
+            story.update(cx, |story, _| {
+                story.set_registration_metadata(RegisteredStoryMetadata::new(
+                    StoryKey::new("crate-ControlledStory"),
+                    StoryName::new("ControlledStory"),
+                    None,
+                    "crate",
+                    "/tmp/crate",
+                    "src/controlled.rs",
+                    1,
+                ));
+            });
+            Gallery::new(vec![story], None, None, window, cx)
+        });
+        gallery = Some(view.clone());
+        crate::story::StoryRoot::new("Storybook", view, StorybookWindowUi::default(), window, cx)
     });
     let gallery = gallery.expect("gallery should be constructed");
     let mut cx = VisualTestContext::from_window(window.into(), app);
@@ -468,12 +467,55 @@ fn exercise_capture_dimensions(app: &mut TestAppContext) {
         assert_eq!(region.bounds, canvas);
         assert_eq!(region.viewport_bounds, canvas);
         let workbench = cx
-            .debug_bounds("gallery-right-sidebar")
+            .debug_bounds("gallery-bottom-workbench")
             .expect("workbench should remain mounted");
-        assert!(canvas.right() <= workbench.left());
+        assert!(canvas.bottom() <= workbench.top());
         assert!(cx.debug_bounds("gallery-left-sidebar").is_some());
         assert_eq!(cx.debug_bounds("story-canvas-resize-corner"), None);
     }
+
+    // A numbered capture keeps its lease through the scroll callback and N
+    // ready frames, even when no wall-clock time passes between draws.
+    let automation = crate::automation::StorybookAutomation::new();
+    let (response, mut result) = oneshot::channel();
+    let directory = tempfile::tempdir().unwrap();
+    cx.update(|window, cx| {
+        let app: &App = cx;
+        let story = gallery.read(app).active_story_snapshot(&app).unwrap();
+        schedule_story_capture(
+            1,
+            StoryScreenshotRequest {
+                output_path: Some(directory.path().join("third.png")),
+                ..Default::default()
+            },
+            story,
+            response,
+            automation.begin_operation().unwrap(),
+            frame_capture::CaptureFrame::new(3),
+            window,
+        );
+    });
+    for _ in 0..3 {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.simulate_next_frame(cx);
+        });
+        assert!(matches!(
+            result.try_recv(),
+            Err(oneshot::error::TryRecvError::Empty)
+        ));
+        assert!(matches!(
+            automation.begin_operation(),
+            Err(StorybookAutomationError::AutomationBusy)
+        ));
+    }
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.simulate_next_frame(cx);
+    });
+    // A test window without an image backend reports CaptureUnavailable here.
+    assert!(result.try_recv().is_ok());
+    assert!(automation.begin_operation().is_ok());
 
     // Workbench edits restore preview dimensions and responsive resize handles.
     for viewport in [
@@ -499,16 +541,6 @@ fn exercise_capture_dimensions(app: &mut TestAppContext) {
     cx.update(|window, _| window.remove_window());
     drop(gallery);
     cx.run_until_parked();
-}
-
-// Keep Borrow out of the GPUI test macro's generated Rc::borrow scope.
-mod capture_layout {
-    #[gpui_kit::test]
-    fn capture_dimensions_override_preview_and_keep_chrome_outside_the_story(
-        app: &mut gpui_kit::TestAppContext,
-    ) {
-        super::exercise_capture_dimensions(app);
-    }
 }
 
 #[test]
@@ -602,13 +634,9 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
     draw(cx);
     assert!(
         cx.debug_bounds("workbench-viewport").is_some(),
-        "viewport selector should remain in the workbench header"
+        "viewport selector should render in the preview toolbar"
     );
-    assert_eq!(
-        cx.debug_bounds("workbench-background"),
-        None,
-        "canvas background selector should not render in the workbench"
-    );
+    assert!(cx.debug_bounds("gallery-background").is_some());
     let left_toggle_bounds = cx
         .debug_bounds("gallery-toggle-left-sidebar")
         .expect("left sidebar toggle should render in the title bar");
@@ -626,6 +654,33 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
         .expect("left sidebar should render")
         .size
         .width;
+    let bottom = cx
+        .debug_bounds("gallery-bottom-workbench")
+        .expect("default bottom dock");
+    assert!(bottom.top() >= cx.debug_bounds("story-canvas-stage").unwrap().bottom());
+    let handle = point(bottom.center().x, bottom.top());
+    cx.update(|window, cx| window.drag(handle, handle - point(px(0.), px(30.)), cx));
+    draw(cx);
+    let resized = cx.debug_bounds("gallery-bottom-workbench").unwrap();
+    assert!(resized.size.height > bottom.size.height);
+    click_toggle("gallery-docs", cx);
+    assert!(cx.debug_bounds("story-canvas").is_none());
+    assert!(cx.debug_bounds("gallery-bottom-workbench").is_none());
+    click_toggle("gallery-canvas", cx);
+    click_toggle("gallery-focus", cx);
+    assert!(cx.debug_bounds("gallery-left-sidebar").is_none());
+    assert!(cx.debug_bounds("gallery-bottom-workbench").is_none());
+    assert_canvas_centered_with_resize_gutter(cx);
+    click_toggle("gallery-focus", cx);
+    assert_eq!(
+        cx.debug_bounds("gallery-bottom-workbench")
+            .unwrap()
+            .size
+            .height,
+        resized.size.height
+    );
+    click_toggle("gallery-dock-workbench", cx);
+    assert!(cx.debug_bounds("gallery-bottom-workbench").is_none());
     let right_width = cx
         .debug_bounds("gallery-right-sidebar")
         .expect("right sidebar should render")
@@ -657,23 +712,7 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
         .debug_bounds("gallery-left-sidebar")
         .expect("left sidebar should render before resizing");
     let resize_start = point(left_bounds.right(), left_bounds.center().y);
-    cx.simulate_mouse_move(resize_start, None, Modifiers::none());
-    cx.simulate_mouse_down(resize_start, MouseButton::Left, Modifiers::none());
-    cx.simulate_mouse_move(
-        point(resize_start.x + px(5.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_move(
-        point(resize_start.x + px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_up(
-        point(resize_start.x + px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
+    cx.update(|window, cx| window.drag(resize_start, resize_start + point(px(30.), px(0.)), cx));
     draw(cx);
     let resized_left_width = cx
         .debug_bounds("gallery-left-sidebar")
@@ -687,23 +726,7 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
         .debug_bounds("gallery-right-sidebar")
         .expect("right sidebar should render before resizing");
     let resize_start = point(right_bounds.left(), right_bounds.center().y);
-    cx.simulate_mouse_move(resize_start, None, Modifiers::none());
-    cx.simulate_mouse_down(resize_start, MouseButton::Left, Modifiers::none());
-    cx.simulate_mouse_move(
-        point(resize_start.x - px(5.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_move(
-        point(resize_start.x - px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_up(
-        point(resize_start.x - px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
+    cx.update(|window, cx| window.drag(resize_start, resize_start - point(px(30.), px(0.)), cx));
     draw(cx);
     let resized_right_width = cx
         .debug_bounds("gallery-right-sidebar")
@@ -715,12 +738,50 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
 }
 
 #[gpui_kit::test]
-fn empty_gallery_has_no_active_story(cx: &mut App) {
-    gpui_kit::init(cx);
-    let window: gpui_kit::WindowHandle<Gallery> = cx
-        .open_window(Default::default(), |window, cx| {
-            Gallery::view(Vec::new(), Some("Missing"), window, cx)
+fn remote_navigation_reveals_a_story_after_an_empty_search(app: &mut TestAppContext) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let item = story("crate-ButtonStory", "ButtonStory", "Button", window, cx);
+        Gallery::new(vec![item], None, Some(automation.clone()), window, cx)
+    });
+    cx.update(|window, cx| {
+        let search = gallery.read(cx).search_input.clone();
+        search.update(cx, |input, cx| input.replace_all("no match", window, cx));
+    });
+    cx.run_until_parked();
+    assert!(automation.current_story().story.is_none());
+    cx.update(|window, cx| {
+        gallery.update(cx, |gallery, cx| {
+            let (response, mut result) = oneshot::channel();
+            gallery.handle_automation_command(
+                StorybookAutomationCommand::OpenStory {
+                    key: "crate-ButtonStory".into(),
+                    response,
+                    _operation: automation.begin_operation().unwrap(),
+                },
+                window,
+                cx,
+            );
+            assert_eq!(
+                result.try_recv().unwrap().unwrap().story.unwrap().title,
+                "Button"
+            );
+            assert_eq!(gallery.filtered_indices(cx), vec![0]);
         })
+    });
+}
+
+#[gpui_kit::test]
+async fn empty_gallery_has_no_active_story(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    let window = cx
+        .update(|cx| {
+            cx.open_window(Default::default(), |window, cx| {
+                Gallery::view(Vec::new(), Some("Missing"), window, cx)
+            })
+        })
+        .await
         .expect("empty gallery window should open");
 
     window
@@ -734,26 +795,29 @@ fn empty_gallery_has_no_active_story(cx: &mut App) {
 }
 
 #[gpui_kit::test]
-fn automation_controls_read_set_and_reset_the_live_entity(cx: &mut App) {
-    gpui_kit::init(cx);
+async fn automation_controls_read_set_and_reset_the_live_entity(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
     let automation = crate::automation::StorybookAutomation::new();
     let automation_for_view = automation.clone();
-    let window: gpui_kit::WindowHandle<Gallery> = cx
-        .open_window(Default::default(), move |window, cx| {
-            let story = StoryContainer::panel::<ControlledStory>(window, cx);
-            story.update(cx, |story, _| {
-                story.set_registration_metadata(RegisteredStoryMetadata::new(
-                    StoryKey::new("crate-ControlledStory"),
-                    StoryName::new("ControlledStory"),
-                    None,
-                    "crate",
-                    "/tmp/crate",
-                    "src/controlled.rs",
-                    1,
-                ));
-            });
-            Gallery::view_with_automation(vec![story], None, automation_for_view, window, cx)
+    let window = cx
+        .update(|cx| {
+            cx.open_window(Default::default(), move |window, cx| {
+                let story = StoryContainer::panel::<ControlledStory>(window, cx);
+                story.update(cx, |story, _| {
+                    story.set_registration_metadata(RegisteredStoryMetadata::new(
+                        StoryKey::new("crate-ControlledStory"),
+                        StoryName::new("ControlledStory"),
+                        None,
+                        "crate",
+                        "/tmp/crate",
+                        "src/controlled.rs",
+                        1,
+                    ));
+                });
+                Gallery::view_with_automation(vec![story], None, automation_for_view, window, cx)
+            })
         })
+        .await
         .expect("gallery window should open");
 
     window
@@ -826,29 +890,32 @@ fn automation_controls_read_set_and_reset_the_live_entity(cx: &mut App) {
 }
 
 #[gpui_kit::test]
-fn grouped_route_selects_the_exact_workbench_variant(cx: &mut App) {
-    gpui_kit::init(cx);
+async fn grouped_route_selects_the_exact_workbench_variant(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
     let automation = crate::automation::StorybookAutomation::new();
-    let window: gpui_kit::WindowHandle<Gallery> = cx
-        .open_window(Default::default(), move |window, cx| {
-            let primary = story(
-                "crate-PrimaryButtonStory",
-                "PrimaryButtonStory",
-                "Button",
-                window,
-                cx,
-            );
-            let danger = story(
-                "crate-DangerButtonStory",
-                "DangerButtonStory",
-                "Button",
-                window,
-                cx,
-            );
-            let grouped =
-                StoryContainer::variant_group("Button", vec![primary, danger], window, cx);
-            Gallery::view_with_automation(vec![grouped], None, automation, window, cx)
+    let window = cx
+        .update(|cx| {
+            cx.open_window(Default::default(), move |window, cx| {
+                let primary = story(
+                    "crate-PrimaryButtonStory",
+                    "PrimaryButtonStory",
+                    "Button",
+                    window,
+                    cx,
+                );
+                let danger = story(
+                    "crate-DangerButtonStory",
+                    "DangerButtonStory",
+                    "Button",
+                    window,
+                    cx,
+                );
+                let grouped =
+                    StoryContainer::variant_group("Button", vec![primary, danger], window, cx);
+                Gallery::view_with_automation(vec![grouped], None, automation, window, cx)
+            })
         })
+        .await
         .expect("grouped gallery window should open");
 
     window
@@ -870,17 +937,16 @@ fn grouped_route_selects_the_exact_workbench_variant(cx: &mut App) {
 }
 
 #[gpui_kit::test]
-fn separate_windows_keep_control_entities_independent(cx: &mut App) {
-    gpui_kit::init(cx);
+async fn separate_windows_keep_control_entities_independent(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
     let open = |cx: &mut App| {
         cx.open_window(Default::default(), |window, cx| {
             let story = StoryContainer::panel::<ControlledStory>(window, cx);
             Gallery::view(vec![story], None, window, cx)
         })
-        .expect("gallery window should open")
     };
-    let first: gpui_kit::WindowHandle<Gallery> = open(cx);
-    let second: gpui_kit::WindowHandle<Gallery> = open(cx);
+    let first = cx.update(open).await.unwrap();
+    let second = cx.update(open).await.unwrap();
 
     first
         .update(cx, |gallery, _, cx| {
@@ -918,18 +984,19 @@ fn separate_windows_keep_control_entities_independent(cx: &mut App) {
 }
 
 #[gpui_kit::test]
-fn only_the_window_that_claims_the_default_controller_can_run_scenarios(cx: &mut App) {
-    gpui_kit::init(cx);
+async fn only_the_window_that_claims_the_default_controller_can_run_scenarios(
+    cx: &mut TestAppContext,
+) {
+    cx.update(gpui_kit::init);
     let automation = crate::automation::StorybookAutomation::new();
-    crate::automation::set_default_storybook_automation(cx, automation);
+    cx.update(|cx| crate::automation::set_default_storybook_automation(cx, automation));
     let open = |cx: &mut App| {
         cx.open_window(Default::default(), |window, cx| {
             Gallery::view(Vec::new(), None, window, cx)
         })
-        .expect("gallery window should open")
     };
-    let first: gpui_kit::WindowHandle<Gallery> = open(cx);
-    let second: gpui_kit::WindowHandle<Gallery> = open(cx);
+    let first = cx.update(open).await.unwrap();
+    let second = cx.update(open).await.unwrap();
 
     first
         .update(cx, |gallery, _, cx| {
@@ -945,29 +1012,32 @@ fn only_the_window_that_claims_the_default_controller_can_run_scenarios(cx: &mut
         .expect("second gallery should reject the claimed controller");
 }
 
-async fn exercise_gallery_backend(cx: &mut gpui_kit::TestAppContext) {
+#[gpui_kit::test]
+async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut TestAppContext) {
     use crate::automation::{SharedAutomationBackend, StorybookAutomation};
     let automation = StorybookAutomation::new();
     let automation_for_view = automation.clone();
-    let window: gpui_kit::WindowHandle<Gallery> = cx.update(|cx| {
-        gpui_kit::init(cx);
-        cx.open_window(Default::default(), move |window, cx| {
-            let story = StoryContainer::panel::<ControlledStory>(window, cx);
-            story.update(cx, |story, _| {
-                story.set_registration_metadata(RegisteredStoryMetadata::new(
-                    StoryKey::new("crate-ControlledStory"),
-                    StoryName::new("ControlledStory"),
-                    None,
-                    "crate",
-                    "/tmp/crate",
-                    "src/controlled.rs",
-                    1,
-                ))
-            });
-            Gallery::view_with_automation(vec![story], None, automation_for_view, window, cx)
+    let window: gpui_kit::WindowHandle<Gallery> = cx
+        .update(|cx| {
+            gpui_kit::init(cx);
+            cx.open_window(Default::default(), move |window, cx| {
+                let story = StoryContainer::panel::<ControlledStory>(window, cx);
+                story.update(cx, |story, _| {
+                    story.set_registration_metadata(RegisteredStoryMetadata::new(
+                        StoryKey::new("crate-ControlledStory"),
+                        StoryName::new("ControlledStory"),
+                        None,
+                        "crate",
+                        "/tmp/crate",
+                        "src/controlled.rs",
+                        1,
+                    ))
+                });
+                Gallery::view_with_automation(vec![story], None, automation_for_view, window, cx)
+            })
         })
-        .unwrap()
-    });
+        .await
+        .unwrap();
     let backend: SharedAutomationBackend = automation;
     backend.wait_until_ready().await.unwrap();
     assert_eq!(
@@ -1013,13 +1083,4 @@ async fn exercise_gallery_backend(cx: &mut gpui_kit::TestAppContext) {
             .await,
         Err(StorybookAutomationError::ControlOperationFailed { .. })
     ));
-}
-
-// Keep `Borrow` out of the macro's scope: its generated `Rc::borrow` call
-// needs to resolve through `RefCell`.
-mod backend {
-    #[gpui_kit::test]
-    async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut gpui_kit::TestAppContext) {
-        super::exercise_gallery_backend(cx).await;
-    }
 }

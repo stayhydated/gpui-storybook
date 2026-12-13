@@ -110,6 +110,19 @@ impl StoryWorkbench {
             },
         );
         let state_subscription = cx.observe_in(&state, window, |this, state, window, cx| {
+            if this.paused.is_some()
+                && let Some(ScenarioRunState::Running { story_key, .. }) = &this.scenario_run
+                && state
+                    .read(cx)
+                    .active_story()
+                    .is_none_or(|story| story.read(cx).story_key_label() != Some(story_key))
+            {
+                this.resume_debug(
+                    gpui_storybook_automation_gpui::interaction::StepDecision::Stop,
+                    window,
+                    cx,
+                );
+            }
             this.sync_variant_select(&state, window, cx);
             cx.notify();
         });
@@ -120,11 +133,14 @@ impl StoryWorkbench {
         let theme_search_subscription =
             cx.subscribe(&theme_search, |_, _, _: &InputEvent, cx| cx.notify());
         let mut this = Self {
+            layout: WorkbenchLayout::Standalone,
+            panels: Vec::new(),
             focus_handle: cx.focus_handle(),
             state,
             variant_select,
             variant_options: Vec::new(),
             selected_tab,
+            category: None,
             tab_scroll_handle: ScrollHandle::new(),
             editor_story: None,
             editors: BTreeMap::new(),
@@ -137,6 +153,11 @@ impl StoryWorkbench {
             theme_editors: BTreeMap::new(),
             theme_subscriptions: vec![theme_search_subscription],
             scenario_run: None,
+            suite: None,
+            suite_running: false,
+            paused: None,
+            #[cfg(feature = "capture")]
+            review: Default::default(),
             last_error: None,
         };
         let state = this.state.clone();
@@ -206,6 +227,7 @@ impl StoryWorkbench {
     }
 
     pub(super) fn rebuild_control_editors(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.category = None;
         self.editors.clear();
         self.editor_subscriptions.clear();
         self.last_error = None;

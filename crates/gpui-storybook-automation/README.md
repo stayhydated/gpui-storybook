@@ -10,6 +10,11 @@ exposure and rejects unsupported batches before dispatch. Clients preserve
 partial-progress errors and never replay submitted mutations. `WaitForValue`
 steps gate later input on an exact rendered semantic value or JSON Pointer,
 using a bounded frame limit. Final postconditions verify the completed flow.
+Hosts can advertise `PointerDrag` with `Pointer` and `ScenarioRecording` with
+`FreshScenarios`. Numbered capture counts ready frames from one.
+`Documentation`, `StoryInspection` and `ScenarioSuite` expose independent
+catalog, rendered-widget and batch-test contracts. Check the suite's `failed`
+count even when the backend completed successfully.
 
-The gallery backend lives in `gpui-storybook-core`; Linux/macOS clients serve
+The gallery backend lives in `gpui-storybook-core`; desktop clients serve
 it through `gpui-storybook-mcp`.

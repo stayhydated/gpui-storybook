@@ -126,7 +126,7 @@ mod tests {
             );
             assert_eq!(try_localize_message(cx, &MissingMessage), None);
             assert_eq!(
-                gpui_es_fluent::try_localize_message(cx, &StorybookMessage::Appearance),
+                crate::language::try_localize_message(cx, &StorybookMessage::Appearance),
                 None,
                 "initializing the shell must not install the consumer context"
             );

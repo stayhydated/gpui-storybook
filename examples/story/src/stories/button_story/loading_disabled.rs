@@ -15,6 +15,7 @@ pub(super) fn controls(
     cx: &mut Context<ButtonStory>,
 ) -> impl IntoElement {
     h_flex()
+        .flex_wrap()
         .gap_3()
         .child(
             Checkbox::new("disabled-button")
@@ -68,6 +69,7 @@ pub(super) fn controls(
 pub(super) fn with_progress(cx: &mut Context<ButtonStory>) -> impl IntoElement {
     section(ButtonSubstory::WithProgress).child(
         h_flex()
+            .flex_wrap()
             .gap_4()
             .child(
                 Button::new("progress-button-1")

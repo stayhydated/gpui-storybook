@@ -9,27 +9,33 @@ GPUI Storybook gives application developers a searchable gallery
 for developing, inspecting, and exercising GPUI components outside
 the rest of their application.
 
-Requires Rust 1.100 or newer across the workspace. Native applications use
-GPUI Kit 0.12.0. Capture integrations target `gpui-pre =0.3.15`. Live MCP
-sessions support Linux and macOS, and the Fakeland launcher is Linux-only.
+Requires Rust 1.100 or newer across the workspace. This checkout pins GPUI Kit
+and Frame Capture from Git and uses standalone GPUI 0.3.0. Live MCP
+sessions support Linux, macOS and Windows.
 
 ## Overview
 
 - Register stateful previews with `#[story]` or derive component previews with
   `ComponentStory`.
-- Edit typed controls, inspect scoped actions, switch themes and viewports, and
-  run repeatable scenarios with bounded semantic readiness from the workbench.
-- Drive live Linux and macOS sessions through MCP, or exercise isolated stories
+- Switch between **Canvas** and **Docs**, change the preview viewport and
+  background, inspect layout guides, filter by tag, or share a preview link.
+- Step through a scenario, run the suite, review callback history and compare
+  PNGs. Add native tools and panels with `StorybookWindowUi`.
+- Dock the workbench below or beside the story to edit typed controls, inspect
+  scoped actions, switch themes, and run scenarios with bounded semantic readiness.
+- Drive live desktop sessions through MCP, or exercise isolated stories
   with the portable headless test runner.
+- Enable `driver` for native debug-window input and inspection. Enable `video`
+  for fixed-rate scenario MP4 exports with ffmpeg. Each recording starts in
+  one fresh context at the scenario's declared viewport.
 
 Live captures size the story canvas to desktop, tablet, mobile, or explicit
 pixel dimensions and crop gallery chrome from the PNG.
 
-Published GPUI supports portable headless capture on Linux and macOS. Live
-Wayland window capture requires consumer-owned backend patches from the
-[Zed capture fork](https://github.com/stayhydated/zed/tree/wayland-render-image).
-Use a revision compatible with the application’s pinned GPUI packages. Live
-macOS capture uses the native renderer.
+`run_storybook` hosts Linux MCP stdio and startup captures in an offscreen
+gallery. Windows and macOS use native windows by default. Set
+`GPUI_STORYBOOK_HEADLESS=1` to run either platform offscreen too. Portable
+captures use WGPU on Linux and Windows, and Metal on macOS.
 
 ## Crates
 

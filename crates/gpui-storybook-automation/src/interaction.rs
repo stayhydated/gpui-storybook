@@ -116,6 +116,8 @@ pub enum StoryInteractionStep {
         /// Route-relative destination.
         point: StoryPoint,
     },
+    /// Drag the primary button between two route-relative points in eight moves.
+    PointerDrag { from: StoryPoint, to: StoryPoint },
     /// Dispatch pointer move, button down, and button up at one point.
     PointerClick {
         /// Route-relative click destination.

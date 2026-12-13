@@ -68,19 +68,21 @@ struct ButtonControlState {
     toggle_multiple: bool,
 }
 
+/// Compare button styles, sizes, and progress indicators. Change a control to
+/// see how the same state looks across every example.
 #[derive(gpui_storybook::StoryControls)]
 #[gpui_storybook::story(crate::StorySection::Buttons)]
 pub struct ButtonStory {
     focus_handle: gpui_kit::FocusHandle,
     #[storybook(control(category = "State", description = "Disable every button example"))]
     disabled: bool,
-    #[storybook(control(category = "State"))]
+    #[storybook(control(category = "State", description = "Show a loading indicator"))]
     loading: bool,
-    #[storybook(control(category = "State"))]
+    #[storybook(control(category = "State", description = "Preview the selected state"))]
     selected: bool,
-    #[storybook(control(category = "Layout"))]
+    #[storybook(control(category = "Layout", description = "Reduce button spacing"))]
     compact: bool,
-    #[storybook(control(category = "Layout", options = ["Comfortable", "Compact"]))]
+    #[storybook(control(category = "Layout", description = "Choose the button density", options = ["Comfortable", "Compact"]))]
     density: ButtonDensity,
     toggle_multiple: bool,
     #[storybook(control(
@@ -118,7 +120,8 @@ impl ButtonStory {
         }
     }
 
-    fn on_click(ev: &ClickEvent, _: &mut Window, _: &mut App) {
+    fn on_click(ev: &ClickEvent, window: &mut Window, cx: &mut App) {
+        gpui_storybook::record_story_event("Button clicked", serde_json::Value::Null, window, cx);
         tracing::debug!(event = ?ev, "story button clicked");
     }
 

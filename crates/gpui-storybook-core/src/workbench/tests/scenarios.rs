@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::test::TestWindowExt as _;
 
 #[test]
 fn scenario_progress_reports_only_completed_steps() {
@@ -100,14 +101,11 @@ fn scenario_reset_toolbar_stays_visible_recreates_the_story_and_clears_the_resul
     cx: &mut TestAppContext,
 ) {
     SCENARIO_RESET_STORY_CREATIONS.store(0, Ordering::SeqCst);
-    let window = cx.update(|cx| {
-        gpui_kit::init(cx);
-        cx.open_window(Default::default(), |window, cx| {
-            let story = StoryContainer::panel::<ScenarioResetStory>(window, cx);
-            let state = cx.new(|cx| WorkbenchState::new(Some(story), cx));
-            cx.new(|cx| StoryWorkbench::new(state, WorkbenchTab::Scenarios, window, cx))
-        })
-        .expect("scenario reset test window")
+    cx.update(gpui_kit::init);
+    let window = cx.add_window(|window, cx| {
+        let story = StoryContainer::panel::<ScenarioResetStory>(window, cx);
+        let state = cx.new(|cx| WorkbenchState::new(Some(story), cx));
+        StoryWorkbench::new(state, WorkbenchTab::Scenarios, window, cx)
     });
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let workbench = window
@@ -168,10 +166,7 @@ fn scenario_reset_toolbar_stays_visible_recreates_the_story_and_clears_the_resul
         "scenario rows should move beneath the fixed toolbar: before={run:?}, after={run_after:?}"
     );
 
-    let reset = visual_cx
-        .debug_bounds("workbench-scenarios-reset")
-        .expect("scenario toolbar Reset button should remain visible");
-    visual_cx.simulate_click(reset.center(), gpui_kit::Modifiers::none());
+    visual_cx.update(|window, cx| window.click("reset-scenario-story", cx));
     visual_cx.run_until_parked();
     visual_cx.update(|window, cx| {
         _ = window.draw(cx);

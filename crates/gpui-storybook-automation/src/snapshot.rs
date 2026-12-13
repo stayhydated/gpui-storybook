@@ -37,7 +37,7 @@ pub struct StorySnapshot {
     pub default_size: StoryDefaultSize,
     /// Reusable interaction scenarios declared by this story.
     #[serde(default)]
-    pub scenarios: Vec<StoryScenarioSnapshot>,
+    pub scenarios: Vec<StoryScenario>,
 }
 
 /// Scenario descriptors available for one selected story.
@@ -47,7 +47,7 @@ pub struct StoryScenariosSnapshot {
     /// Story that owns the listed scenarios.
     pub story: StorySnapshot,
     /// Stable scenario descriptors in declaration order.
-    pub scenarios: Vec<StoryScenarioSnapshot>,
+    pub scenarios: Vec<StoryScenario>,
 }
 
 /// Completed result for one story-owned interaction scenario.
@@ -55,9 +55,50 @@ pub struct StoryScenariosSnapshot {
 #[serde(deny_unknown_fields)]
 pub struct StoryScenarioRunSnapshot {
     /// Scenario descriptor used to create the fresh interaction request.
-    pub scenario: StoryScenarioSnapshot,
+    pub scenario: StoryScenario,
     /// Shared interaction executor result, including observations and capture.
     pub interaction: StoryInteractionSnapshot,
+}
+
+/// A fixed-rate, isolated recording of a registered root story's scenario.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoryRecordingRequest {
+    pub story_key: String,
+    pub scenario_key: String,
+    pub output_path: PathBuf,
+    pub frames: u32,
+    pub fps: u32,
+}
+
+impl StoryRecordingRequest {
+    /// Check the export budget before constructing a story or starting an encoder.
+    pub fn validate(&self) -> Result<(), StorybookAutomationError> {
+        if self.story_key.trim().is_empty()
+            || self.story_key.contains('/')
+            || self.scenario_key.trim().is_empty()
+            || !(1..=3600).contains(&self.frames)
+            || !(1..=120).contains(&self.fps)
+            || !self
+                .output_path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("mp4"))
+        {
+            return Err(StorybookAutomationError::InvalidInteractionRequest {
+                message: "recording requires a root story, a scenario, an .mp4 path, 1–3600 frames and 1–120 fps".into(),
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Published only after scenario assertions and MP4 finalization both succeed.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoryRecordingSnapshot {
+    pub request: StoryRecordingRequest,
+    pub pixel_width: u32,
+    pub pixel_height: u32,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]

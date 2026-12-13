@@ -1,10 +1,21 @@
 use super::*;
 
+/// The debugger stops only between steps. A continuation is consumed once,
+/// never replaying a dispatched step, and retains the operation lease.
+pub enum StepDecision {
+    Step,
+    Continue,
+    Stop,
+}
+pub type StepContinuation = Box<dyn FnOnce(StepDecision, &mut Window, &mut App)>;
+pub type StepHook = Rc<dyn Fn(usize, StepContinuation, &mut Window, &mut App)>;
+
 /// A completely prepared batch and the host-owned exclusive operation lease.
 /// The executor retains `Lease` until all submitted work settles, even when
 /// the client drops its response receiver.
 #[derive(bon::Builder)]
 pub struct PreparedStoryInteraction<Lease: 'static> {
+    pub(crate) step_hook: Option<StepHook>,
     pub(crate) provider: Rc<dyn InteractionCaptureProvider>,
     pub(crate) request_id: u64,
     pub(crate) story: StorySnapshot,
@@ -137,6 +148,7 @@ fn prepare_interaction_route<Lease: 'static>(
 }
 
 pub(super) struct InteractionRunner<Lease: 'static> {
+    pub(super) step_hook: Option<StepHook>,
     pub(super) provider: Rc<dyn InteractionCaptureProvider>,
     pub(super) request_id: u64,
     pub(super) story: StorySnapshot,
@@ -192,6 +204,7 @@ fn start_interaction_runner<Lease: 'static>(
 
     run_interaction(
         InteractionRunner {
+            step_hook: interaction.step_hook,
             provider: interaction.provider,
             request_id: interaction.request_id,
             story: interaction.story,
@@ -227,6 +240,11 @@ fn resolve_step_point(
         PreparedInteractionStep::PointerMove(point) => {
             resolve(point).map(PreparedInteractionStep::PointerMove)
         },
+        #[cfg(feature = "driver")]
+        PreparedInteractionStep::PointerDrag(from, to) => Ok(PreparedInteractionStep::PointerDrag(
+            resolve(from)?,
+            resolve(to)?,
+        )),
         PreparedInteractionStep::PointerClick {
             point,
             button,
@@ -276,6 +294,14 @@ fn resolve_target_click(
             route: story.capture_route_id.clone(),
             key: key.clone(),
         })?;
+    if let Some(state) = &target.observed
+        && (!state.visible || state.disabled == Some(true))
+    {
+        return Err(StorybookAutomationError::InvalidInteractionStep {
+            step_index,
+            message: format!("interaction target `{key}` is hidden or disabled"),
+        });
+    }
     let target_bounds = target.bounds;
     if !target_bounds.x.is_finite()
         || !target_bounds.y.is_finite()
@@ -369,7 +395,16 @@ pub(super) fn resolve_story_point(
 }
 
 fn run_interaction<Lease: 'static>(
+    runner: InteractionRunner<Lease>,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    run_until_break(runner, false, window, cx);
+}
+
+fn run_until_break<Lease: 'static>(
     mut runner: InteractionRunner<Lease>,
+    mut released: bool,
     window: &mut Window,
     cx: &mut App,
 ) {
@@ -381,7 +416,39 @@ fn run_interaction<Lease: 'static>(
         return;
     }
 
-    while let Some((step_index, step)) = runner.steps.pop_front() {
+    while let Some((step_index, _)) = runner.steps.front() {
+        if !released && let Some(pause) = runner.step_hook.clone() {
+            let index = *step_index;
+            let bounds =
+                capture_region_bounds(&runner.story.capture_route_id, window, cx).map(|r| r.bounds);
+            let focus = window.focused(cx);
+            let resume: StepContinuation = Box::new(move |decision, window, cx| {
+                let current = capture_region_bounds(&runner.story.capture_route_id, window, cx)
+                    .map(|r| r.bounds);
+                if matches!(decision, StepDecision::Stop) || current.is_none() || current != bounds
+                {
+                    send_interaction_failure(
+                        runner,
+                        StorybookAutomationError::InvalidInteractionStep {
+                            step_index: index,
+                            message: "Debug session stopped or story moved".into(),
+                        },
+                    );
+                    return;
+                }
+                if matches!(decision, StepDecision::Continue) {
+                    runner.step_hook = None;
+                }
+                if let Some(focus) = focus {
+                    window.focus(&focus, cx);
+                }
+                run_until_break(runner, true, window, cx);
+            });
+            pause(index, resume, window, cx);
+            return;
+        }
+        released = false;
+        let (step_index, step) = runner.steps.pop_front().unwrap();
         let step = match step {
             PreparedInteractionStep::WaitFrames(count) => {
                 schedule_wait_frames(runner, step_index, count, window);
@@ -496,6 +563,12 @@ pub(super) fn dispatch_step(
         }],
         PreparedInteractionStep::DispatchAction(action) => {
             window.dispatch_action(action, cx);
+            vec![StoryInteractionDispatch::Dispatched]
+        },
+        #[cfg(feature = "driver")]
+        PreparedInteractionStep::PointerDrag(from, to) => {
+            use gpui_kit::test::TestWindowExt as _;
+            window.drag(window_point(from), window_point(to), cx);
             vec![StoryInteractionDispatch::Dispatched]
         },
         PreparedInteractionStep::PointerMove(point) => vec![dispatch_platform_event(

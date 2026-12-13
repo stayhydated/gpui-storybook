@@ -74,6 +74,10 @@ pub fn validate_interaction_request(
                 }
                 text_bytes = text_bytes.saturating_add(target_key.len());
             },
+            StoryInteractionStep::PointerDrag { from, to } => {
+                validate_point(*from, step_index)?;
+                validate_point(*to, step_index)?;
+            },
             StoryInteractionStep::PointerMove { point }
             | StoryInteractionStep::PointerClick { point, .. } => {
                 validate_point(*point, step_index)?;

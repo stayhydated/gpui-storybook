@@ -173,30 +173,32 @@ impl StoryScenario {
     }
 }
 
-/// Snapshot alias used by automation and MCP list/run results.
-///
-/// Scenario descriptors are immutable, serializable values, so the authoring
-/// and runtime-list representations intentionally share one type.
-pub type StoryScenarioSnapshot = StoryScenario;
-
 /// Resolves a unique named scenario from a registered story.
 pub fn find_scenario(
     story: &StorySnapshot,
     scenario_key: &str,
-) -> Result<StoryScenarioSnapshot, StorybookAutomationError> {
-    let mut matches = story
-        .scenarios
+) -> Result<StoryScenario, StorybookAutomationError> {
+    find_declared_scenario(&story.key, &story.scenarios, scenario_key)
+}
+
+/// Resolve a scenario before a window or live story snapshot exists.
+pub fn find_declared_scenario(
+    story_key: &str,
+    scenarios: &[StoryScenario],
+    scenario_key: &str,
+) -> Result<StoryScenario, StorybookAutomationError> {
+    let mut matches = scenarios
         .iter()
         .filter(|scenario| scenario.key == scenario_key);
     let Some(scenario) = matches.next() else {
         return Err(StorybookAutomationError::ScenarioNotFound {
-            story_key: story.key.clone(),
+            story_key: story_key.to_owned(),
             scenario_key: scenario_key.to_owned(),
         });
     };
     if matches.next().is_some() {
         return Err(StorybookAutomationError::DuplicateScenarioKey {
-            story_key: story.key.clone(),
+            story_key: story_key.to_owned(),
             scenario_key: scenario_key.to_owned(),
         });
     }

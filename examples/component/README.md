@@ -4,14 +4,15 @@
 `#[derive(ComponentStory)]` for components that render from example data while
 Storybook supplies the focusable wrapper.
 
-Requires Rust 1.100 or newer, GPUI Kit 0.12.0, and a native GPUI display for the
+Requires Rust 1.100 or newer, the workspace Git pin of GPUI Kit, and a native GPUI display for the
 interactive gallery. This example package is not published.
 
 ## Overview
 
 The example covers literal, computed, and localized metadata; typed controls
 whose reset values come from `example = ...`; grouped variants; and
-component-owned scenarios. It also shows how
+component-owned scenarios. `WelcomeCard` declares a tablet viewport for
+`editorial-copy` before the component wrapper is constructed. It also shows how
 components expose stable semantic targets and serialized values to automation.
 
 ## Features
@@ -21,8 +22,10 @@ No optional workbench features are enabled by default. The facade's normal
 
 | Feature | Default | Purpose |
 | --- | --- | --- |
+| `driver` | No | Enables Kit debug commands for the gallery window. |
+| `video` | No | Enables isolated scenario MP4 recording through the facade. |
 | `inspector` | No | Forwards `gpui-storybook/inspector`. |
-| `mcp` | No | Forwards `gpui-storybook/mcp`; supported on Linux and macOS. |
+| `mcp` | No | Forwards `gpui-storybook/mcp` on Linux, macOS and Windows. |
 | `performance` | No | Forwards `gpui-storybook/performance`. |
 
 ## Commands
@@ -35,6 +38,7 @@ cargo run -p gpui-storybook-example-component
 
 This opens the gallery with [`WelcomeCard`][example] and this package's other
 linked registrations.
-For MCP sessions, Linux uses `gpui-storybook-launch` and a private Fakeland compositor.
+Linux MCP sessions run offscreen. Set `GPUI_STORYBOOK_HEADLESS=1` for
+offscreen automation on Windows or macOS.
 
 [example]: https://github.com/stayhydated/gpui-storybook/blob/master/examples/component/src/components/welcome_card.rs

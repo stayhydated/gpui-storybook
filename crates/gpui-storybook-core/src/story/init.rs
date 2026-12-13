@@ -7,7 +7,7 @@ use crate::{
 use gpui_kit::component::input::{Copy, Cut, Paste, Redo, Undo};
 use gpui_kit::{App, KeyBinding, Menu, MenuItem, OsAction};
 
-pub fn init(cx: &mut App) -> Result<(), gpui_es_fluent::EmbeddedInitError> {
+pub fn init(cx: &mut App) -> Result<(), es_fluent_manager_embedded::EmbeddedInitError> {
     gpui_kit::init(cx);
     #[cfg(not(feature = "inspector"))]
     disable_inspector_shortcut(cx);
@@ -20,7 +20,13 @@ pub fn init(cx: &mut App) -> Result<(), gpui_es_fluent::EmbeddedInitError> {
     app_menus::register_actions(cx);
 
     cx.bind_keys([
-        KeyBinding::new("/", ToggleSearch, None),
+        KeyBinding::new("/", ToggleSearch, Some("!Input")),
+        KeyBinding::new("f6", crate::actions::CyclePane(false), Some("StoryGallery")),
+        KeyBinding::new(
+            "shift-f6",
+            crate::actions::CyclePane(true),
+            Some("StoryGallery"),
+        ),
         KeyBinding::new("cmd-q", Quit, None),
     ]);
 

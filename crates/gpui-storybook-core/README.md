@@ -7,13 +7,20 @@
 developers building a custom GPUI Storybook host. Applications using the
 standard initialization and discovery flow should use [`gpui-storybook`][facade].
 
-Requires Rust 1.100 or newer and GPUI Kit 0.12.0.
+Requires Rust 1.100 or newer and the workspace Git pin of GPUI Kit.
 
 ## Overview
 
-The crate owns the gallery layout, story containers, controls and
+The crate owns the Canvas and Docs views, story containers, controls and
 workbench state, theme and preference UI, viewport presentation, localization,
-and the shared automation controller.
+and the shared automation controller. The gallery docks the workbench below
+the preview by default and supports right docking on wider windows.
+The gallery also owns preview links, tags, layout guides, callback history,
+native toolbar and panel extensions, and the scenario debugger. With `capture`,
+Visual compares PNGs in memory; accepting a frame changes only that reference.
+With `driver`, Inspect also reviews visible Kit widgets.
+Each registered story prepares its scenario declarations before constructing
+the view, so the portable recorder can size the first window correctly.
 
 See the [runtime API reference][api] for frame-aware automation, scenario
 execution, and capture semantics shared by the facade, MCP integration, and test
@@ -27,7 +34,8 @@ No features are enabled by default.
 | --- | --- | --- |
 | `capture` | No | Enables platform image capture, PNG handling, and GPUI platform test support. |
 | `inspector` | No | Enables GPUI Kit Inspector integration and story-root inspector metadata. |
-| `performance` | No | Enables `gpui-pre/profiler` for frame telemetry and the Perf workbench. |
+| `driver` | No | Enables Kit's native debug driver, target observations and route-relative drag. |
+| `performance` | No | Enables `gpui/profiler` for frame telemetry and the Perf workbench. |
 
 ## Example
 

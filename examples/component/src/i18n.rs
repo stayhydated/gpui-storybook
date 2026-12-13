@@ -10,15 +10,16 @@ pub enum Languages {}
 pub fn apply_locale(
     language: Languages,
     cx: &mut gpui_kit::App,
-) -> Result<(), gpui_es_fluent::EmbeddedInitError> {
+) -> Result<(), es_fluent_manager_embedded::EmbeddedInitError> {
     let _linked_module = &GPUI_STORYBOOK_EXAMPLE_COMPONENT_I18N_MODULE;
-    gpui_es_fluent::replace_with_language(cx, language)
+    gpui_storybook::install_embedded_locale(language, cx)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_es_fluent::I18n;
+    use es_fluent::FluentLocalizerExt as _;
+    use es_fluent_manager_embedded::EmbeddedI18n;
     use iso_types::VariantArray as _;
 
     #[test]
@@ -32,7 +33,7 @@ mod tests {
         ] {
             // Use the same selection policy as apply_locale: the independent
             // shell catalog need not contain every locale the example supports.
-            let i18n = I18n::new_with_language(current)
+            let i18n = EmbeddedI18n::try_new_with_language(current)
                 .expect("example ships resources for all three languages");
             assert_eq!(
                 i18n.try_localize_message(&crate::StoryItems::Title)

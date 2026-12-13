@@ -41,10 +41,11 @@ es-fluent-build = "=0.23.0"
 es-fluent-manager-core = "=0.23.0"
 es-fluent-manager-embedded = "=0.23.0"
 fluent-langneg = "=0.14.2"
-frame-capture = "0.4.0"
-gpui = { package = "gpui-pre", version = "=0.3.15" }
-gpui-es-fluent = "0.7.0"
-gpui-kit = "=0.12.0"
+frame-capture = { default-features = false, git = "https://github.com/stayhydated/frame-capture", rev = "cfda888ef88115a58c4cd9ce48963b2994831d74", version = "0.4.0" }
+frame-capture-routes = { default-features = false, git = "https://github.com/stayhydated/frame-capture", rev = "cfda888ef88115a58c4cd9ce48963b2994831d74", version = "0.4.0" }
+frame-capture-video = { default-features = false, git = "https://github.com/stayhydated/frame-capture", rev = "cfda888ef88115a58c4cd9ce48963b2994831d74", version = "0.4.0" }
+gpui = "=0.3.0"
+gpui-kit = { git = "https://github.com/longbridge/gpui-kit", rev = "5b27044858b2c29dfc3dfaccd119e474b8625738", version = "0.13.0" }
 gpui-storybook = { path = "crates/gpui-storybook", version = "0.11.0" }
 gpui-storybook-automation = { path = "crates/gpui-storybook-automation", version = "0.11.0" }
 gpui-storybook-automation-gpui = { path = "crates/gpui-storybook-automation-gpui", version = "0.11.0" }
@@ -59,8 +60,8 @@ gpui_platform = { features = [
   "x11",
   "wayland",
   "runtime_shaders",
-], package = "gpui-pre-platform", version = "=0.3.15" }
-gpui_wgpu = { features = [ "font-kit" ], package = "gpui-pre-wgpu", version = "=0.3.15" }
+], version = "=0.3.0" }
+gpui_wgpu = { features = [ "font-kit" ], package = "gpui_renderer_wgpu", version = "=0.3.0" }
 heck = "0.5.0"
 image = { default-features = false, features = [ "png" ], version = "0.25.10" }
 insta = "1.49.0"
@@ -73,7 +74,6 @@ proc-macro2 = "1.0.107"
 proptest = "1.12.0"
 quote = "1.0.47"
 read-fonts = "0.47.0"
-reqwest_client = { package = "gpui-pre-reqwest-client", version = "=0.3.15" }
 rmcp = "3.13.0"
 rust-embed = "8.14.0"
 schemars = "1.2.3"

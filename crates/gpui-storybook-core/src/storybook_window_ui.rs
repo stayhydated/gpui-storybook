@@ -1,18 +1,48 @@
 use gpui_kit::{AnyElement, App, Entity, IntoElement, MenuItem, Window};
 
 use crate::story::StoryContainer;
+use crate::workbench::WorkbenchState;
 use std::rc::Rc;
 
 pub type AppMenuItemsBuilder = Rc<dyn Fn(&App) -> Vec<MenuItem>>;
 pub type TitleBarItemsBuilder = Rc<dyn Fn(&mut Window, &mut App) -> AnyElement>;
+pub(crate) type WorkshopBuilder =
+    Rc<dyn Fn(&Entity<WorkbenchState>, &mut Window, &mut App) -> AnyElement>;
 
 #[derive(Clone, Default)]
 pub struct StorybookWindowUi {
     pub(crate) app_menu_items: Option<AppMenuItemsBuilder>,
     pub(crate) title_bar_items: Option<TitleBarItemsBuilder>,
+    pub(crate) tools: Vec<WorkshopBuilder>,
+    pub(crate) panels: Vec<(gpui_kit::SharedString, WorkshopBuilder)>,
 }
 
 impl StorybookWindowUi {
+    /// Append a native tool to the Canvas toolbar. Read window-local selection
+    /// from the supplied state; keep custom globals in an application entity.
+    pub fn with_canvas_tool<E: IntoElement>(
+        mut self,
+        render: impl Fn(&Entity<WorkbenchState>, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.tools.push(Rc::new(move |state, window, cx| {
+            render(state, window, cx).into_any_element()
+        }));
+        self
+    }
+
+    /// Append a named native tab after the built-in workbench tabs.
+    pub fn with_panel<E: IntoElement>(
+        mut self,
+        title: impl Into<gpui_kit::SharedString>,
+        render: impl Fn(&Entity<WorkbenchState>, &mut Window, &mut App) -> E + 'static,
+    ) -> Self {
+        self.panels.push((
+            title.into(),
+            Rc::new(move |state, window, cx| render(state, window, cx).into_any_element()),
+        ));
+        self
+    }
+
     pub fn new() -> Self {
         Self::default()
     }

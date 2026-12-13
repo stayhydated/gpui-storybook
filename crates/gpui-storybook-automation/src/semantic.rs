@@ -26,6 +26,24 @@ pub struct StoryInteractionTargetSnapshot {
     pub label: String,
     /// Target bounds in logical pixels relative to the active route.
     pub bounds: StoryInteractionTargetBounds,
+    /// Kit metadata when a single observed control matches the target's ID and bounds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed: Option<StoryTargetObservation>,
+}
+
+/// Non-text control state from the driver's current rendered frame. Unknown
+/// properties remain absent rather than being interpreted as false.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoryTargetObservation {
+    pub role: Option<String>,
+    pub label: Option<String>,
+    pub visible: bool,
+    pub disabled: Option<bool>,
+    pub focused: Option<bool>,
+    pub checked: Option<bool>,
+    pub selected: Option<bool>,
+    pub expanded: Option<bool>,
 }
 
 /// One stable machine-readable value rendered by a story route.

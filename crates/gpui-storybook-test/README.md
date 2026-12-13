@@ -6,9 +6,8 @@
 registrations, aimed at integration tests and CI jobs that need isolated
 captures, visual baselines, capture matrices, or frame budgets.
 
-Requires Rust 1.100 or newer and GPUI Kit 0.12.0. Headless image capture uses a
-working Wgpu adapter on Linux or the Metal renderer on macOS; the pinned GPUI
-stack provides no Windows headless renderer.
+Requires Rust 1.100 or newer and the workspace Git pin of GPUI Kit. Headless
+image capture uses a WGPU adapter on Linux and Windows or Metal on macOS.
 
 ## Overview
 
@@ -20,6 +19,9 @@ through `RunnerConfig`.
 
 Rendered regions and semantic registrations belong to each app/window context.
 Fresh contexts and frames isolate identical route keys across matrix cases.
+Scenario recordings resolve the selected key before initialization. Fixed and
+responsive scenarios each initialize one app, and the case configurator sees
+the declared viewport, background and controls before activation.
 
 Use `runner.check_baselines(&store, tolerance)` for verification and
 `runner.update_baselines(&store)` for explicit acceptance. Both return a
@@ -42,7 +44,8 @@ The default feature set enables `capture`.
 | Feature | Default | Purpose |
 | --- | --- | --- |
 | `capture` | Yes | Enables the core image-capture backend used by portable captures. |
-| `performance` | No | Enables `gpui-pre/profiler` for frame samples and performance budgets. |
+| `performance` | No | Enables `gpui/profiler` for frame samples and performance budgets. |
+| `video` | No | Streams `runner.record(key).scenario(name).output(path).run()` to ffmpeg with libx264. |
 
 ## Example
 

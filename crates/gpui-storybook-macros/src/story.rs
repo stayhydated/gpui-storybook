@@ -173,9 +173,7 @@ pub(super) fn registration_tokens(
                 #entry_name,
                 #section_value,
                 #section_order,
-                |window, cx| {
-                    ::gpui_storybook::StoryContainer::panel::<#story_type>(window, cx)
-                },
+                ::gpui_storybook::__registry::PreparedStory::for_story::<#story_type>,
                 ::gpui_storybook::__registry::StoryRegistrationSource::new(
                     ::std::env!("CARGO_PKG_NAME"),
                     ::std::env!("CARGO_MANIFEST_DIR"),

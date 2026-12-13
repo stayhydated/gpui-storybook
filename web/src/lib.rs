@@ -3,7 +3,7 @@ use stayhydated_dioxus::{Project, ProjectSite, StayhydatedEmbeddedDemoProjectApp
 
 const PROJECT: Project = Project::new(
     "gpui-storybook",
-    "Storybook for GPUI with TOML-initialized gallery layouts, pane-centered previews, select-driven grouped variants, typed controls and scenarios, explicit story-root action/keymap diagnostics, optional GPUI performance telemetry and Inspector integration, portable headless visual tests, static catalog export, and Linux/macOS MCP tools for semantic interaction, bounded structured-state waits, and reproducible story-region capture.",
+    "Build GPUI components with live controls, layout guides and shareable previews. Step through scenarios, review callback events and compare PNGs. Drive debug windows with GPUI Kit, export scenario MP4s or use MCP to search docs, run tests and capture story regions on Linux, macOS and Windows.",
 )
     .with_skill_command("npx skills add stayhydated/gpui-storybook");
 const SITE_URL: &str = "https://stayhydated.github.io/gpui-storybook/";

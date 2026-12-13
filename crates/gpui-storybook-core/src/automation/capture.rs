@@ -1,4 +1,5 @@
 use super::*;
+use frame_capture::{CaptureFrame, CaptureFrameGate};
 use std::time::{Duration, Instant};
 
 const CAPTURE_LAYOUT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -9,16 +10,18 @@ pub(crate) fn schedule_story_capture(
     story: StorySnapshot,
     response: oneshot::Sender<Result<StoryCaptureSnapshot, StorybookAutomationError>>,
     operation: AutomationOperationGuard,
-    quit_after_capture: bool,
+    frame: CaptureFrame,
     window: &mut Window,
 ) {
     PendingStoryCapture {
         request_id,
+        quit_after_capture: request.quit_after_capture,
         request,
         story,
         response,
         operation,
-        quit_after_capture,
+        frame,
+        gate: CaptureFrameGate::default(),
         deadline: Instant::now() + CAPTURE_LAYOUT_TIMEOUT,
     }
     .schedule(window);
@@ -31,18 +34,22 @@ struct PendingStoryCapture {
     response: oneshot::Sender<Result<StoryCaptureSnapshot, StorybookAutomationError>>,
     operation: AutomationOperationGuard,
     quit_after_capture: bool,
+    frame: CaptureFrame,
+    gate: CaptureFrameGate,
     deadline: Instant,
 }
 
 impl PendingStoryCapture {
     fn is_ready(&self, window: &mut Window, cx: &App) -> Result<bool, StorybookAutomationError> {
+        let story_key = capture_route_story_key(&self.story.capture_route_id);
+        let Some(region) = capture_region_bounds(story_key, window, cx) else {
+            // Navigation can complete before the first prepaint for this route.
+            return Ok(false);
+        };
         if let Some((width, height)) = validate_capture_target_size(&self.request)? {
             let scale = window.scale_factor().max(f32::EPSILON);
             let expected = gpui_kit::size(px(width as f32 / scale), px(height as f32 / scale));
-            let story_key = capture_route_story_key(&self.story.capture_route_id);
-            if capture_region_bounds(story_key, window, cx)
-                .is_none_or(|region| region.bounds.size != expected)
-            {
+            if region.bounds.size != expected {
                 return Ok(false);
             }
         }
@@ -102,6 +109,12 @@ impl PendingStoryCapture {
             return;
         }
 
+        self.wait_for_frame(window);
+    }
+
+    // Count only post-scroll frames that actually fit the story pane. No
+    // wall-clock approximation: the compositor chooses the refresh rate.
+    fn wait_for_frame(mut self, window: &mut Window) {
         window.refresh();
         window.on_next_frame(move |window, cx| {
             if self.response.is_closed() {
@@ -111,6 +124,12 @@ impl PendingStoryCapture {
             // Only capture after the final rendered geometry still fits.
             match self.is_ready(window, cx) {
                 Ok(true) => {
+                    self.gate.advance();
+                    if !self.gate.ready(self.frame) {
+                        self.deadline = Instant::now() + CAPTURE_LAYOUT_TIMEOUT;
+                        self.wait_for_frame(window);
+                        return;
+                    }
                     let _operation = self.operation;
                     let result =
                         render_story_capture(self.request_id, self.request, self.story, window, cx);
@@ -134,7 +153,12 @@ fn exit_after_capture(exit_code: i32, _cx: &mut App) -> ! {
     unsafe { libc::_exit(exit_code) }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn exit_after_capture(exit_code: i32, _cx: &mut App) -> ! {
+    std::process::exit(exit_code)
+}
+
+#[cfg(not(any(unix, windows)))]
 fn exit_after_capture(exit_code: i32, cx: &mut App) {
     if exit_code == 0 {
         cx.quit();
@@ -334,7 +358,7 @@ fn crop_story_capture_image(
 }
 
 #[cfg(feature = "capture")]
-pub(super) fn image_crop_rect(
+pub(crate) fn image_crop_rect(
     bounds: Bounds<Pixels>,
     window_size: gpui_kit::Size<Pixels>,
     image: &image::RgbaImage,

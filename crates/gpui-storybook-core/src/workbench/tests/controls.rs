@@ -1,14 +1,10 @@
 use super::*;
+use gpui_kit::test::TestWindowExt as _;
 
 #[gpui_kit::test]
 fn external_story_recreation_rebinds_control_editor_subscriptions(cx: &mut TestAppContext) {
-    let window = cx.update(|cx| {
-        gpui_kit::init(cx);
-        cx.open_window(Default::default(), |window, cx| {
-            cx.new(|cx| RecreatedControlWorkbenchFixture::new(window, cx))
-        })
-        .expect("recreated control fixture window")
-    });
+    cx.update(gpui_kit::init);
+    let window = cx.add_window(RecreatedControlWorkbenchFixture::new);
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let fixture = window
         .root(&mut visual_cx)
@@ -152,15 +148,7 @@ fn checkbox_reports_rejected_edits_and_clears_the_error_on_success(cx: &mut Test
         )
     });
     let click_checkbox = |cx: &mut VisualTestContext| {
-        cx.update(|window, cx| window.draw(cx).clear(cx));
-        let row = cx
-            .debug_bounds("workbench-control-row-enabled")
-            .expect("checkbox row");
-        // The checkbox sits below the label, just above the row's bottom padding.
-        cx.simulate_click(
-            row.bottom_left() + point(px(8.), px(-20.)),
-            gpui_kit::Modifiers::none(),
-        );
+        cx.update(|window, cx| window.click("workbench-control-enabled", cx));
         cx.run_until_parked();
     };
 

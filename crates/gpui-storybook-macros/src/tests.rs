@@ -19,7 +19,7 @@ fn assert_compile_error(tokens: TokenStream2, message: &str) {
 }
 
 #[test]
-fn story_generates_registry_entry() {
+fn story_registers_a_deferred_factory() {
     let input = quote! {
         pub struct ButtonStory;
     };
@@ -150,7 +150,7 @@ fn component_story_derive_with_metadata_generates_wrapper_story_and_registry_ent
 }
 
 #[test]
-fn component_story_derive_with_scenarios_generates_story_scenarios_method() {
+fn component_story_registers_scenarios_on_the_deferred_wrapper() {
     let input = quote! {
         /// A component story with a reusable scenario.
         #[storybook(

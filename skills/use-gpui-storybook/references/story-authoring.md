@@ -10,6 +10,11 @@ Use `#[derive(gpui_storybook::ComponentStory)]` when the component implements
 `IntoElement` and Storybook can generate its wrapper. The derive supports
 `title`, `description`, `section`, and `example`.
 
+Before constructing the window, customize concrete containers with `set_tags`,
+`set_dependencies` and `set_example_code`. Call `record_story_event` with a
+JSON payload from callbacks to publish explicit history in Actions. Use Debug
+to step without replay, or the replay button to start from constructor defaults.
+
 ```rust
 #[derive(gpui_kit::IntoElement, gpui_storybook::ComponentStory)]
 #[storybook(

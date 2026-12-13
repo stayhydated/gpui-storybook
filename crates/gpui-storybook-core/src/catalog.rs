@@ -300,14 +300,10 @@ mod tests {
     use super::{StaticControlKind, StaticControlSpec, StoryCatalog, static_story_catalog_json};
     use crate::{
         controls::ControlBounds,
-        registry::{StoryAutodoc, StoryEntry, StoryRegistrationSource},
-        story::StoryContainer,
+        registry::{PreparedStory, StoryAutodoc, StoryEntry, StoryRegistrationSource},
     };
 
-    fn unused_create_fn(
-        _: &mut ::gpui_kit::Window,
-        _: &mut ::gpui_kit::App,
-    ) -> ::gpui_kit::Entity<StoryContainer> {
+    fn unused_create_fn() -> PreparedStory {
         unreachable!("story creation is not used in this test");
     }
 

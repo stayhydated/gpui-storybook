@@ -45,6 +45,7 @@ impl WelcomeCard {
     pub fn scenarios() -> Vec<gpui_storybook::StoryScenario> {
         vec![
             gpui_storybook::StoryScenario::new("editorial-copy", "Editorial copy")
+                .viewport(gpui_storybook::StoryViewportPreset::Tablet)
                 .description(
                     "Applies a named control case to a freshly recreated component wrapper.",
                 )

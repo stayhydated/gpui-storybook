@@ -2,10 +2,12 @@
 
 ## Startup sequence
 
+Use the workspace's pinned `gpui-kit` Git revision throughout the application.
+The registry Kit 0.13.0 does not include the driver.
+
 Use the facade's startup order:
 
-1. Build the native GPUI application with
-   `gpui_kit::application().with_assets(gpui_storybook::Assets)`.
+1. Launch with `gpui_storybook::run_storybook`.
 2. Construct a stable `ConsumerId` unique to the Storybook binary.
 3. Construct typed `StorybookOptions` with the fallback language and locale
    adapter.
@@ -17,12 +19,9 @@ Use the facade's startup order:
 Opening the window before step 5 can render a first frame with default
 preferences.
 
-The `mcp` feature supports Linux and macOS and produces a compile-time error on
-Windows. Run Linux MCP and startup-capture sessions through
-`gpui-storybook-launch`, which starts a private Fakeland display. This
-preserves the normal Wayland-backed application path while providing an
-in-memory compositor. On macOS, launch Cargo directly and use GPUI's native
-image renderer; see the automation reference for both platform commands.
+The `mcp` feature supports Linux, macOS and Windows. Linux MCP stdio and
+startup PNG jobs run offscreen. Select `GPUI_STORYBOOK_HEADLESS=1` to use
+the same host on macOS or Windows.
 
 ## Locale contract
 
@@ -34,7 +33,7 @@ Keep these pieces aligned:
 - use `#[iso_locale(custom)]` with locale-tag messages for application-owned
   picker labels;
 - reference the private embedded-module static inside the locale adapter;
-- call `gpui_es_fluent::replace_with_language`;
+- call `gpui_storybook::install_embedded_locale(language, cx)`;
 - pass the enum's fallback and adapter to `StorybookOptions::new`.
 
 The private static name is the Cargo package name in upper snake case followed
@@ -43,9 +42,15 @@ by `_I18N_MODULE`.
 ## Window selection
 
 Use `create_storybook_window` and return `StorybookWindow::new(stories)` from
-its callback. The window hosts a searchable gallery, a centered story canvas,
-and the resizable right workbench. Use **Reset layout** in the title bar to
-restore the current default layout.
+its callback. Press `/` to search the gallery. Use **Canvas** for live previews
+and **Docs** for registered documentation. The resizable workbench opens below
+the canvas and can dock on the right in wide windows. The Canvas toolbar
+provides viewport and background selectors, remount, fit, and focus mode.
+Use `#tag` search, `F6` pane navigation, and the bookmark menu to save or
+restore typed preview state. Desktop launches accept a copied preview link
+through `GPUI_STORYBOOK_PREVIEW`. Register native extensions with
+`StorybookWindowUi::with_canvas_tool` and `with_panel`. The `capture` feature
+adds local PNG review without modifying the portable baseline store.
 
 The Actions tab reads the selected story's opt-in
 `Story::action_scope_focus_handle`, excludes nested-control and Storybook

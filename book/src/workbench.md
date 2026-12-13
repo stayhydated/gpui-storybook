@@ -1,10 +1,29 @@
 # Use the workbench
 
-The right-side workbench edits the selected story instance, previews the active
+The workbench edits the selected story instance, previews the active
 theme, shows its key and source location, and inspects selected-story GPUI
 actions without rebuilding the application.
 Grouped stories expose a **Variant** select so edits target one concrete
 variant.
+
+Press `/` to find a story by title, group, or section. Switch between **Canvas**
+for the live preview and **Docs** for the story description, registered controls,
+scenarios, and source location when available. Use the copy button in either
+view to copy the story key.
+
+Use `F6` and `Shift+F6` to cycle between visible panes. Choose the tag button
+beside search or type `#controls`, `#scenarios`, `#variants`, or a custom tag
+prefix. Before returning the window, call `set_tags`, `set_dependencies` or
+`set_example_code` on a concrete `StoryContainer` to add tags, workspace
+source paths for affected-story queries, or a copyable Docs example.
+
+The workbench opens below the canvas. Drag the divider to resize it. The title
+bar buttons toggle navigation and the workbench, and switch the dock to the
+right when space allows. **Enter focus mode** hides both panes until you exit
+focus mode. Wide control tables show defaults alongside editors. A blue dot
+marks an edited value; use its reset button to restore the default.
+When a story has multiple categories, use the **Name** or **Properties**
+menu to filter controls by category. **Reset all** includes hidden categories.
 
 Enable and forward the opt-in Inspector feature to add the **Open GPUI
 Inspector** button and story-root metadata:
@@ -111,23 +130,41 @@ omitting it.
 
 ## Work with the preview
 
-The workbench header provides settings shared by the selected story in that
-window:
-
-- **Responsive**, **Mobile**, **Tablet**, and **Desktop** viewport presets;
-- a **Variant** select for stories that share one navigation entry.
+Use the **Canvas** toolbar to remount the story, choose a background, or
+switch viewport presets. **Fit canvas to pane** clears the custom size and
+returns to **Responsive**.
 
 Every viewport is centered inside a bordered frame. **Mobile**, **Tablet**, and
 **Desktop** lock the frame to their preset dimensions. **Responsive** provides
 width, height, and corner resize handles; when selected after a fixed preset, it
 starts at that preset's size. The initial Responsive view uses the available
-preview area. Resizing or hiding the story navigation and workbench sidebars keeps
-the canvas centered within the visible main pane. Use the left and right panel
-icons immediately before the top-bar appearance settings button to toggle those
-sidebars. Responsive reserves a small, symmetric resize gutter that keeps every
+preview area. Resizing or hiding navigation and the workbench keeps the canvas
+centered within the visible main pane. Responsive reserves a small, symmetric
+resize gutter that keeps every
 handle reachable, even when the frame is larger than the visible pane.
 
 Each Storybook window owns its own selection, preview settings, and controls.
+
+Choose **Rotate viewport** to swap width and height in Responsive mode.
+**Canvas guides** provides an 8 px grid, outlines and hover measurements.
+Guides use registered sections and, with `driver`, observed Kit widgets. Live
+automation turns guides off before captures and input batches.
+
+The bookmark button saves presets in this window. **Copy preview link** encodes
+the concrete registration, typed control values, viewport, background and
+custom size. Use **Open copied preview** in another gallery with the same
+registration or set `GPUI_STORYBOOK_PREVIEW` to the link at desktop launch.
+These links are data for the gallery, not operating-system URL handlers.
+
+## Compare rendered images
+
+With `capture` enabled, open **Visual**. Use **Set reference**, edit the story,
+then **Capture current** to compare the visible canvas. When the window lacks
+image readback, including native Wayland, use **Load expected PNG** and
+**Load actual PNG**. Review the pixel count and highlighted differences,
+or use **2×** to magnify them. A size mismatch is reported separately.
+**Accept actual** replaces only the session reference. For durable CI
+baselines use [portable testing](portable_testing.md).
 
 ## Run story scenarios
 
@@ -137,7 +174,7 @@ fresh** recreates the concrete story entity, rebinds the workbench control
 target and focus handle, applies initial controls and presentation, executes the
 steps, evaluates exact semantic postconditions, and optionally captures a PNG.
 The standard `gpui_storybook::init` path installs this live in-process runner,
-so **Run fresh** works in an ordinary application launch. On Linux and macOS,
+so **Run fresh** works in an ordinary application launch. On desktop,
 the `mcp` feature connects remote tools and capture support to the same
 controller. The sticky toolbar keeps **Reset** available while scenario rows
 scroll. It recreates the selected story at its constructor defaults, rebinds the
@@ -149,7 +186,21 @@ passed, failed, and unexecuted steps plus its postcondition count and capture
 path. Runtime input is never retried after a partial failure. Switching back to
 Controls after completion edits the recreated story instance.
 
+**Run all tests** runs the enabled catalog in order, with a fresh fixture for
+each scenario. **Debug** pauses before the first step. Use **Step** to release
+one operation, **Resume** to finish, or **Stop** to abandon the remaining
+steps. The paused runner retains the automation lease. Moving the story frame
+can invalidate pointer coordinates and stop a debug session. The replay icon
+beside a step starts a new fixture and repeats the prefix through that step.
+Partial replays omit final assertions and capture.
+
 ## Inspect actions and key bindings
+
+From a callback, call `gpui_storybook::record_story_event("submit", payload, window, cx)`
+with a `serde_json::Value`. Actions shows the latest 100 entries for that
+concrete fixture, newest first. Clear the log or remount to reset it.
+Workbench dispatches also create history entries. This is separate from the
+list of dispatchable commands.
 
 Select a story, then open **Actions**. The tab uses the story's opt-in
 `Story::action_scope_focus_handle` instead of its primary `Focusable` handle or

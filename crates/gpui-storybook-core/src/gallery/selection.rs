@@ -1,4 +1,5 @@
 use super::*;
+use std::borrow::Borrow;
 
 impl Gallery {
     pub(super) fn sync_story_activation(&mut self, window: &mut Window, cx: &mut App) {
@@ -15,6 +16,7 @@ impl Gallery {
             selected.update(cx, |story, cx| story.set_active(true, window, cx));
             self.activated_story = Some(selected);
         }
+        super::inspection::bind_events(window, self.activated_story.as_ref(), cx);
     }
 
     pub(super) fn set_active_story(&mut self, name: &str, app_cx: &mut App) {
@@ -57,10 +59,21 @@ impl Gallery {
             return;
         };
         let Some(snapshot) = self.active_story_snapshot(cx) else {
+            automation.clear_selection();
             return;
         };
 
         let _ = automation.confirm_current_story(&snapshot.key);
+    }
+
+    pub(super) fn reveal_selection(&self, window: &mut Window, cx: &mut App) {
+        if let Some(index) = self.active_index
+            && !self.search_input.read(cx).value().is_empty()
+            && !self.filtered_indices(cx).contains(&index)
+        {
+            self.search_input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
     }
 
     fn story_contains_key(

@@ -2,19 +2,27 @@
 
 This guide adds a gallery-style Storybook binary to an existing GPUI workspace.
 When setup is complete, running the package opens a window containing every
-linked and enabled story plus the right-side workbench.
+linked and enabled story plus the resizable workbench.
 
 ## Prerequisites
 
 You need:
 
 - an existing GPUI application or workspace;
-- a native application entry point built with `gpui_kit::application()`;
+- a desktop application entry point using `gpui_storybook::run_storybook`;
 - embedded Fluent resources and a typed language enum;
 - compatible versions of GPUI Kit and the Fluent integration crates.
 
-Use Storybook 0.11 with Rust 1.100, GPUI Kit 0.12, gpui-es-fluent 0.7,
-iso-types 0.3, and the es-fluent 0.23 family.
+For the Git checkout and native driver, use Rust 1.100, standalone GPUI 0.3.0,
+iso-types 0.3, and the es-fluent 0.23 family. Match the Git revision below
+in every dependency that exchanges GPUI types. The published Kit 0.13.0
+predates the driver and uses a different GPUI backend.
+
+```toml
+[workspace.dependencies]
+gpui-kit = { git = "https://github.com/longbridge/gpui-kit", rev = "5b27044858b2c29dfc3dfaccd119e474b8625738" }
+
+```
 
 ## Add the Storybook package dependencies
 
@@ -27,7 +35,6 @@ look like this:
 es-fluent.workspace = true
 es-fluent-manager-embedded.workspace = true
 gpui-kit.workspace = true
-gpui-es-fluent.workspace = true
 gpui-storybook.workspace = true
 iso-types.workspace = true
 rust-embed.workspace = true
@@ -88,9 +95,9 @@ pub enum Languages {}
 pub fn apply_locale(
     language: Languages,
     cx: &mut gpui_kit::App,
-) -> Result<(), gpui_es_fluent::EmbeddedInitError> {
+) -> Result<(), es_fluent_manager_embedded::EmbeddedInitError> {
     let _linked_module = &MY_APP_STORYBOOK_I18N_MODULE;
-    gpui_es_fluent::replace_with_language(cx, language)
+    gpui_storybook::install_embedded_locale(language, cx)
 }
 ```
 
@@ -102,7 +109,7 @@ this mode to keep the names in their native languages.
 
 The generated private static uses the Cargo package name converted to upper
 snake case, followed by `_I18N_MODULE`. Reference it in the same module before
-calling `replace_with_language` so the consumer's resources remain linked.
+calling `install_embedded_locale` so the consumer's resources remain linked.
 
 Expose the locale module and the modules containing story registrations from
 the package library:
@@ -118,13 +125,11 @@ Create one stable `ConsumerId` for the Storybook binary. Call `init`, await
 the returned readiness task, and then construct the Storybook window:
 
 ```rust
-use gpui_storybook::{Assets, ConsumerId, StorybookOptions, StorybookWindow};
+use gpui_storybook::{ConsumerId, StorybookOptions, StorybookWindow};
 use my_app_storybook::i18n::{self, Languages};
 
 fn main() {
-    let app = gpui_kit::application().with_assets(Assets);
-
-    app.run(|cx| {
+    gpui_storybook::run_storybook(|cx| {
         let options = StorybookOptions::new(
             ConsumerId::new("my-app-storybook").expect("valid consumer id"),
             Languages::default(),
@@ -144,7 +149,7 @@ fn main() {
 
             cx.update(|cx| {
                 gpui_storybook::create_storybook_window(
-                    "My App - Stories",
+                    env!("CARGO_PKG_NAME"),
                     |window, cx| {
                         let stories = gpui_storybook::generate_stories(window, cx);
                         StorybookWindow::new(stories)
@@ -171,9 +176,9 @@ Run the package that owns the entry point:
 cargo run -p my-app-storybook
 ```
 
-The `mcp` feature supports Linux and macOS and produces a compile-time error on
-Windows. Linux MCP and startup-capture sessions use the same application on
-a private Fakeland display. macOS uses GPUI's native image renderer. The
+The `mcp` feature supports Linux, macOS and Windows. Linux stdio and startup
+PNG sessions use an offscreen gallery. Windows and macOS use native windows
+unless you select `GPUI_STORYBOOK_HEADLESS=1`. The
 [automation guide](automation.md) covers the platform launch commands.
 
 The window should list every linked story allowed by the active
