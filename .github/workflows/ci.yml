@@ -121,27 +121,35 @@ jobs:
           cargo test --workspace --all-features --locked
           --exclude gpui-storybook-launch
 
-      - name: Configure software Vulkan for Windows headless rendering
+      - name: Run Windows tests with every supported feature
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          RUSTC_WRAPPER: ""
         run: |
           $icd = Get-ChildItem "$env:ProgramFiles/Google/Chrome/Application" -Recurse -Filter vk_swiftshader_icd.json |
             Select-Object -First 1
           if (!$icd) { throw "Chrome SwiftShader is missing" }
-          "VK_DRIVER_FILES=$($icd.FullName)" >> $env:GITHUB_ENV
-          "VK_ICD_FILENAMES=$($icd.FullName)" >> $env:GITHUB_ENV
-          foreach ($dir in 'target/debug', 'target/debug/deps') {
-            New-Item -Type Directory -Force $dir | Out-Null
-            Copy-Item "$($icd.DirectoryName)/vulkan-1.dll" $dir
+          # Cargo also runs tests from per-target build/.../out directories.
+          # Keep the loader and its driver together, discoverable from any test.
+          if (!(Test-Path "$($icd.DirectoryName)/vulkan-1.dll")) { throw "Vulkan loader is missing" }
+          $env:PATH = "$($icd.DirectoryName);$env:PATH"
+          $env:VK_DRIVER_FILES = $icd.FullName
+          $env:VK_ICD_FILENAMES = $icd.FullName
+          # The hosted runner is elevated: the Vulkan loader ignores driver
+          # environment overrides. Register the installed ICD for this test only.
+          $drivers = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+          if (!(Test-Path $drivers)) { New-Item -Path $drivers -Force | Out-Null }
+          $added = (Get-Item $drivers).GetValueNames() -notcontains $icd.FullName
+          if ($added) {
+            New-ItemProperty -Path $drivers -Name $icd.FullName -PropertyType DWord -Value 0 | Out-Null
           }
-
-      - name: Run Windows tests with every supported feature
-        if: runner.os == 'Windows'
-        env:
-          RUSTC_WRAPPER: ""
-        run: >-
-          cargo test --workspace --all-features --locked
-          --exclude gpui-storybook-launch
+          try {
+            cargo test --workspace --all-features --locked --exclude gpui-storybook-launch
+            if ($LASTEXITCODE -ne 0) { throw "Windows tests failed with exit code $LASTEXITCODE" }
+          } finally {
+            if ($added) { Remove-ItemProperty -Path $drivers -Name $icd.FullName }
+          }
 
   fmt:
     runs-on: ubuntu-latest
@@ -227,7 +235,7 @@ jobs:
           if ! cargo publish --workspace --dry-run --locked > "$RUNNER_TEMP/package.log" 2>&1; then
             cat "$RUNNER_TEMP/package.log"
             if [[ "$GITHUB_REF" == refs/heads/master ]] ||
-              ! grep -Eq 'gpui-kit.*does not have that feature|no matching package named .*frame-capture-video' "$RUNNER_TEMP/package.log"; then
+              ! grep -Eq 'no matching package named .*frame-capture-video' "$RUNNER_TEMP/package.log"; then
               exit 1
             fi
             echo "::warning::Branch requires Git-only dependencies. Publication remains blocked on master."
