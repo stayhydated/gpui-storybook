@@ -50,12 +50,6 @@ pub fn launch_storybook(app_cx: &mut App) {
         },
     };
 
-    #[cfg(not(target_family = "wasm"))]
-    {
-        let http_client = std::sync::Arc::new(reqwest_client::ReqwestClient::new());
-        app_cx.set_http_client(http_client);
-    }
-
     app_cx
         .spawn(async move |cx| {
             let ready = readiness.await;

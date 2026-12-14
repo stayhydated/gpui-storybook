@@ -100,14 +100,11 @@ fn scenario_reset_toolbar_stays_visible_recreates_the_story_and_clears_the_resul
     cx: &mut TestAppContext,
 ) {
     SCENARIO_RESET_STORY_CREATIONS.store(0, Ordering::SeqCst);
-    let window = cx.update(|cx| {
-        gpui_kit::init(cx);
-        cx.open_window(Default::default(), |window, cx| {
-            let story = StoryContainer::panel::<ScenarioResetStory>(window, cx);
-            let state = cx.new(|cx| WorkbenchState::new(Some(story), cx));
-            cx.new(|cx| StoryWorkbench::new(state, WorkbenchTab::Scenarios, window, cx))
-        })
-        .expect("scenario reset test window")
+    cx.update(gpui_kit::init);
+    let window = cx.add_window(|window, cx| {
+        let story = StoryContainer::panel::<ScenarioResetStory>(window, cx);
+        let state = cx.new(|cx| WorkbenchState::new(Some(story), cx));
+        StoryWorkbench::new(state, WorkbenchTab::Scenarios, window, cx)
     });
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let workbench = window

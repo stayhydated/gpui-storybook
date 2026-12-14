@@ -6,7 +6,7 @@
 registrations, aimed at integration tests and CI jobs that need isolated
 captures, visual baselines, capture matrices, or frame budgets.
 
-Requires Rust 1.100 or newer and GPUI Kit 0.12.0. Headless image capture uses a
+Requires Rust 1.100 or newer and GPUI Kit 1.0. Headless image capture uses a
 working Wgpu adapter on Linux or the Metal renderer on macOS; the pinned GPUI
 stack provides no Windows headless renderer.
 
@@ -40,7 +40,7 @@ The default feature set enables `capture`.
 | Feature | Default | Purpose |
 | --- | --- | --- |
 | `capture` | Yes | Enables the core image-capture backend used by portable captures. |
-| `performance` | No | Enables `gpui-pre/profiler` for frame samples and performance budgets. |
+| `performance` | No | Enables `gpui/profiler` for frame samples and performance budgets. |
 
 ## Example
 

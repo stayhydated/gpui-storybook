@@ -39,9 +39,6 @@ fn main() {
             },
         };
 
-        let http_client = std::sync::Arc::new(reqwest_client::ReqwestClient::new());
-        app_cx.set_http_client(http_client);
-
         app_cx
             .spawn(async move |cx| {
                 let ready = readiness.await;

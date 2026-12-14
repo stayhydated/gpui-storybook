@@ -13,8 +13,9 @@ You need:
 - embedded Fluent resources and a typed language enum;
 - compatible versions of GPUI Kit and the Fluent integration crates.
 
-Use Storybook 0.10 with Rust 1.100, GPUI Kit 0.12, gpui-es-fluent 0.6,
-and the es-fluent 0.22 family.
+Use the `wayland-render-image` checkout with Rust 1.100, GPUI Kit 1.0,
+gpui-es-fluent 0.8, iso-types 0.3, and the es-fluent 0.23 family. The
+branch's workspace version is not the published Storybook 0.10 release.
 
 ## Add the Storybook package dependencies
 

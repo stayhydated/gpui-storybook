@@ -40,7 +40,6 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-reqwest_client = { workspace = true }
 tracing-subscriber = { features = [ "env-filter" ], workspace = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]

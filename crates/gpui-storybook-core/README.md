@@ -7,7 +7,7 @@
 developers building a custom GPUI Storybook host. Applications using the
 standard initialization and discovery flow should use [`gpui-storybook`][facade].
 
-Requires Rust 1.100 or newer and GPUI Kit 0.12.0.
+Requires Rust 1.100 or newer and GPUI Kit 1.0.
 
 ## Overview
 
@@ -27,7 +27,7 @@ No features are enabled by default.
 | --- | --- | --- |
 | `capture` | No | Enables platform image capture, PNG handling, and GPUI platform test support. |
 | `inspector` | No | Enables GPUI Kit Inspector integration and story-root inspector metadata. |
-| `performance` | No | Enables `gpui-pre/profiler` for frame telemetry and the Perf workbench. |
+| `performance` | No | Enables `gpui/profiler` for frame telemetry and the Perf workbench. |
 
 ## Example
 

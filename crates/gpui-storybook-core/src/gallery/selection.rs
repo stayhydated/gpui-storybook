@@ -1,4 +1,5 @@
 use super::*;
+use std::borrow::Borrow;
 
 impl Gallery {
     pub(super) fn sync_story_activation(&mut self, window: &mut Window, cx: &mut App) {

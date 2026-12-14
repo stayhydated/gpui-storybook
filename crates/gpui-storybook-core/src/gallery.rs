@@ -25,10 +25,7 @@ use gpui_kit::{
     AnyElement, App, AppContext as _, ClickEvent, Entity, Pixels, SharedString, Subscription,
     Window, div, px, relative,
 };
-use std::{
-    borrow::Borrow,
-    collections::{BTreeMap, BTreeSet},
-};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Searchable gallery host with independently toggled navigation and workbench
 /// sidebars around a story canvas centered within the available main pane.

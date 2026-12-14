@@ -19,7 +19,6 @@ gpui-kit = { workspace = true }
 gpui-es-fluent = { workspace = true }
 gpui-storybook = { workspace = true }
 iso-types = { workspace = true }
-reqwest_client = { workspace = true }
 rust-embed = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { features = [ "env-filter" ], workspace = true }

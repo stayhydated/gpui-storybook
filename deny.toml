@@ -6,7 +6,7 @@ unmaintained = "workspace"
 allow-git = [
   "https://github.com/DioxusLabs/components",
   "https://github.com/stayhydated/shared",
-  "https://github.com/stayhydated/zed",
+  "https://github.com/stayhydated/gpui-storybook",
   "https://github.com/stayhydated/component-shape",
   "https://github.com/stayhydated/gpui-es-fluent",
 ]

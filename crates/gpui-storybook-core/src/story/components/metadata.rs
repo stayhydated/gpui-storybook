@@ -1,4 +1,5 @@
 use super::*;
+use std::borrow::Borrow;
 
 impl StoryContainer {
     /// Store typed registry metadata on this runtime container.

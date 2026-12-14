@@ -5,13 +5,13 @@
 tests, PNG capture, visual baselines, capture matrices, and optional GPUI frame
 budgets without opening the gallery shell.
 
-For the Storybook 0.10 / Kit 0.12 line, add it as a development
-dependency. Enable `performance` only when tests need
-GPUI profiler samples and budgets:
+For this GPUI Kit 1.0 branch, use the test crate from the same checkout as
+your gallery, not the crates.io 0.10 release. Enable `performance` only when
+tests need GPUI profiler samples and budgets:
 
 ```toml
 [dev-dependencies]
-gpui-storybook-test = { version = "0.10", features = ["performance"] }
+gpui-storybook-test = { git = "https://github.com/stayhydated/gpui-storybook", branch = "wayland-render-image", features = ["performance"] }
 ```
 
 Keep the crate that contains the story registrations linked from the test
@@ -141,7 +141,7 @@ comparing either pixels or frame timing.
 ## Platform expectations
 
 The runner asks `gpui_platform` for the current headless renderer. In the
-pinned `gpui-pre` 0.3.15 stack, `current_headless_renderer` returns a Metal
+pinned `gpui` 0.3.0 stack, `current_headless_renderer` returns a Metal
 renderer on macOS and a Wgpu renderer on Linux, so an explicit headless runner
 capture runs on both. Windows gets `Ok(None)`, and its DirectX renderer reaches
 `render_to_image` only through a real window, which the runner's headless
@@ -152,7 +152,7 @@ Headless capture therefore follows one path per platform:
 | Platform | Portable runner capture | Application capture |
 |---|---|---|
 | macOS | Metal headless renderer | Metal window renderer |
-| Linux | Wgpu headless renderer (gpui-pre 0.3.15) | Wayland branch with its pinned GPUI Pre 0.3.15 patches |
+| Linux | Wgpu headless renderer (GPUI 0.3.0) | Wayland branch with its pinned GPUI 0.3.0 patches |
 | Windows | Not available (`Ok(None)`) | DirectX window readback on an unshown window |
 
 The runner owns its offscreen window and renderer inside a fresh

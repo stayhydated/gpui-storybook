@@ -78,7 +78,7 @@ outputs are not independent editing surfaces.
 
 ## Validate capture backends
 
-The `master` branch uses published GPUI packages. Keep the Zed fork patches
+The `master` branch uses published GPUI packages. Keep the backend patches
 and Wayland startup-capture regression on `wayland-render-image`. On that
 branch, `just wayland-capture-test` captures the button story at desktop,
 tablet, mobile, and custom sizes on a private Wayland display. It decodes the
@@ -86,9 +86,10 @@ PNGs and verifies dimensions, rendered content, and exclusion of workbench
 controls. It requires Fakeland and a working Wgpu adapter.
 
 The `wayland-render-image` branch's root `[patch.crates-io]` pins
-`gpui-pre-linux`, `gpui-pre-wgpu`, and `gpui-pre-platform` to one Zed fork
-revision, compatible with the GPUI version pinned on that branch. Keep those revisions and the documented GPUI family in `book/src/automation.md` aligned, and commit the updated `Cargo.lock`
-when changing a pin. Consumer applications apply these patches in their own
+`gpui_platform_linux` and `gpui_renderer_wgpu` to one patched GPUI 0.3.0
+revision. Keep the same registry `gpui` and `gpui_platform` as GPUI Kit.
+Keep the documented GPUI family in `book/src/automation.md` aligned and commit
+the updated `Cargo.lock` when changing a pin. Consumer applications apply these patches in their own
 workspace root for Wayland window capture; Cargo patches are not inherited from
 dependencies. Portable runner capture uses the published headless renderers.
 

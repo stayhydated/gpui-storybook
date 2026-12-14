@@ -2,13 +2,8 @@ use super::*;
 
 #[gpui_kit::test]
 fn external_story_recreation_rebinds_control_editor_subscriptions(cx: &mut TestAppContext) {
-    let window = cx.update(|cx| {
-        gpui_kit::init(cx);
-        cx.open_window(Default::default(), |window, cx| {
-            cx.new(|cx| RecreatedControlWorkbenchFixture::new(window, cx))
-        })
-        .expect("recreated control fixture window")
-    });
+    cx.update(gpui_kit::init);
+    let window = cx.add_window(RecreatedControlWorkbenchFixture::new);
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let fixture = window
         .root(&mut visual_cx)

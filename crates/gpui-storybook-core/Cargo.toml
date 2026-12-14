@@ -13,12 +13,13 @@ readme = "README.md"
 include = [ "src/**/*", "assets/**/*", "build.rs", "i18n.toml" ]
 
 [package.metadata.cargo-machete]
-ignored = [ "gpui", "gpui_platform" ]
+ignored = [ "gpui", "gpui_platform", "gpui_platform_linux" ]
 
 [features]
 capture = [
   "gpui-storybook-automation-gpui/capture",
   "dep:gpui_platform",
+  "dep:gpui_platform_linux",
   "dep:image",
   "gpui-kit/test-support",
   "gpui_platform/test-support",
@@ -52,6 +53,10 @@ tokio = { features = [ "sync" ], workspace = true }
 tracing = { workspace = true }
 unic-langid = { features = [ "serde" ], workspace = true }
 url = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# GPUI 0.3.0's platform test feature does not enable the Linux backend's hook.
+gpui_platform_linux = { features = [ "test-support" ], optional = true, workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }

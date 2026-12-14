@@ -125,16 +125,11 @@ impl Render for FontSizeSelector {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gpui_kit::{App, AppContext as _};
 
     #[gpui_kit::test]
-    fn selector_actions_update_theme_settings(cx: &mut App) {
-        gpui_kit::init(cx);
-        let window: gpui_kit::WindowHandle<FontSizeSelector> = cx
-            .open_window(Default::default(), |window, cx| {
-                cx.new(|cx| FontSizeSelector::new(window, cx))
-            })
-            .expect("selector window should open");
+    fn selector_actions_update_theme_settings(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(gpui_kit::init);
+        let window = cx.add_window(FontSizeSelector::new);
 
         window
             .update(cx, |selector, window, cx| {
