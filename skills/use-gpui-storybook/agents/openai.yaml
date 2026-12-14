@@ -1,4 +1,0 @@
-interface:
-  display_name: "Use GPUI Storybook"
-  short_description: "Integrate and automate GPUI Storybook"
-  default_prompt: "Use $use-gpui-storybook to add, configure, automate, or troubleshoot GPUI Storybook in this application."

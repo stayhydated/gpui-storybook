@@ -1,9 +1,0 @@
-# Configuration for the typos spell checker utility (<https://github.com/crate-ci/typos>).
-
-[files]
-extend-exclude = [ "**/fixtures" ]
-
-[default.extend-identifiers]
-PNGs = "PNGs"
-# OpenType glyph-location table and read-fonts API.
-loca = "loca"
