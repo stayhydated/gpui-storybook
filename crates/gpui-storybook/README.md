@@ -7,8 +7,8 @@
 GPUI component gallery with typed controls, scoped actions,
 themes, viewports, and repeatable scenarios with bounded semantic readiness.
 
-Requires Rust 1.100 or newer and GPUI Kit 1.0. The optional `mcp` feature
-supports Linux and macOS; other targets reject that feature.
+Requires Rust 1.100 or newer and GPUI Kit 1.0.0. The optional `mcp` feature
+supports Linux, macOS and Windows.
 
 ## Overview
 
@@ -16,7 +16,18 @@ supports Linux and macOS; other targets reject that feature.
   `ComponentStory`, and organize stable substory routes with `Substory`.
 - Initialize preferences and localization once, await readiness, and construct
   a `StorybookWindow`.
-- Enable `mcp` for Linux/macOS live automation and capture, `inspector` for GPUI
+- Browse **Canvas** and **Docs** views and edit the active story in a resizable
+  workbench below or to the right of the preview.
+- Find variants by label, key, or tag. Paste a story key into the command
+  palette to open the exact member, or search for a workbench panel.
+- Share preview presets, debug tests, and register native tools and panels
+  with `StorybookWindowUi`. Use `record_story_event` to show callback arguments
+  in Actions.
+- Register shared canvas decorators and fixture guards during `story_init`.
+  Favorites, recent routes, named presets and layout use the consumer's
+  preference repository. The Scenarios recorder exports Rust and replays
+  against a fresh instance.
+- Enable `mcp` for desktop automation and capture, `inspector` for GPUI
   Inspector integration, or `performance` for frame telemetry.
 
 The facade also exposes static registration catalogs for documentation and
@@ -25,13 +36,16 @@ metadata uses `try_localize_message(cx, &message)` and handles `Option<String>`
 through the application's locale context.
 
 Live captures size the story canvas to a named viewport or explicit pixel
-dimensions and crop gallery chrome from the PNG.
+dimensions and crop gallery chrome from the PNG. Recordings run independently
+of the live gallery and use the scenario's viewport and controls from startup.
 
-Portable headless captures work on Linux and macOS with the published GPUI
-stack. Linux MCP sessions use a private Fakeland display. For live Wayland
-window capture, apply the GPUI 0.3.0 backend
-patches from the [`wayland-render-image` branch][wayland-patches]. Live macOS
-capture uses the native renderer.
+In this Wayland checkout, `run_storybook` uses an offscreen live gallery for
+Linux MCP stdio and startup PNGs when no Wayland display or socket is provided.
+Set `GPUI_STORYBOOK_HEADLESS=0` to require a native window with the pinned
+Wayland backends, or `1` to explicitly run offscreen. macOS and Windows
+default to native windows.
+Use GPUI ES Fluent 0.8 in the locale adapter to install consumer translations
+independently of the Storybook shell.
 
 ## Features
 
@@ -39,9 +53,12 @@ The default feature set enables `macros`.
 
 | Feature | Default | Purpose |
 | --- | --- | --- |
+| `driver` | No | Debug Kit input and observation via `GPUI_KIT_DRIVER=stdin` or a Unix socket. |
+| `capture` | No | Canvas readback, PNG comparisons and explicit baseline approval. |
+| `video` | No | Isolated scenario recordings on Linux, macOS and Windows with ffmpeg. |
 | `inspector` | No | Forwards the core Inspector feature and re-exports `StoryInspectorState`. |
 | `macros` | Yes | Re-exports registration, control, substory, and initialization macros. |
-| `mcp` | No | Enables live MCP serving and re-exports automation/capture helpers on Linux and macOS. |
+| `mcp` | No | Enables live MCP serving and re-exports `mcp::capture` helpers on desktop. |
 | `performance` | No | Forwards core GPUI profiler histograms and the Perf-tab debug frame overlay. |
 
 ## Example
@@ -68,6 +85,5 @@ See the [catalog API][catalog-api] and the [maintained story library][example].
 [codecov]: https://codecov.io/gh/stayhydated/gpui-storybook
 [crate-badge]: https://img.shields.io/crates/v/gpui-storybook.svg?label=gpui-storybook
 [crate]: https://crates.io/crates/gpui-storybook
-[wayland-patches]: https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml
 [catalog-api]: https://docs.rs/gpui-storybook/latest/gpui_storybook/fn.static_story_catalog_json_pretty.html
 [example]: https://github.com/stayhydated/gpui-storybook/blob/master/examples/story/src/lib.rs

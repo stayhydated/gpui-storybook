@@ -20,7 +20,32 @@ pub fn init(cx: &mut App) -> Result<(), gpui_es_fluent::EmbeddedInitError> {
     app_menus::register_actions(cx);
 
     cx.bind_keys([
-        KeyBinding::new("/", ToggleSearch, None),
+        KeyBinding::new("/", ToggleSearch, Some("!Input")),
+        KeyBinding::new(
+            if cfg!(target_os = "macos") {
+                "cmd-k"
+            } else {
+                "ctrl-k"
+            },
+            crate::actions::WorkshopCommand(0),
+            Some("StoryGallery"),
+        ),
+        KeyBinding::new(
+            "alt-left",
+            crate::actions::WorkshopCommand(-1),
+            Some("StoryGallery && !Input"),
+        ),
+        KeyBinding::new(
+            "alt-right",
+            crate::actions::WorkshopCommand(1),
+            Some("StoryGallery && !Input"),
+        ),
+        KeyBinding::new("f6", crate::actions::CyclePane(false), Some("StoryGallery")),
+        KeyBinding::new(
+            "shift-f6",
+            crate::actions::CyclePane(true),
+            Some("StoryGallery"),
+        ),
         KeyBinding::new("cmd-q", Quit, None),
     ]);
 

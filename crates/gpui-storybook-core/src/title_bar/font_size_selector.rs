@@ -73,7 +73,9 @@ impl Render for FontSizeSelector {
             .on_action(cx.listener(Self::on_select_radius))
             .on_action(cx.listener(Self::on_select_scrollbar_mode))
             .child(
-                Button::new("btn")
+                Button::new("storybook-preferences")
+                    .accessibility_label("Display settings")
+                    .tooltip("Display settings")
                     .small()
                     .ghost()
                     .icon(IconName::Settings2)

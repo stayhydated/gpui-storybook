@@ -21,7 +21,14 @@ fn startup_capture_renders_a_story_under_wayland() {
                 "-u".to_owned(),
                 "GPUI_STORYBOOK_MCP_STDIO".to_owned(),
                 "-u".to_owned(),
+                "FRAME_CAPTURE_ROUTE".to_owned(),
+                "-u".to_owned(),
+                "FRAME_CAPTURE_PATH".to_owned(),
+                "-u".to_owned(),
                 "WGPU_CAPTURE_FRAME".to_owned(),
+                // The Workshop's headless gallery can also produce a PNG.
+                // Force a native window so this gate tests Wayland readback.
+                "GPUI_STORYBOOK_HEADLESS=0".to_owned(),
                 "WGPU_CAPTURE_ROUTE=gpui-storybook-example-story-ButtonStory".to_owned(),
                 format!("WGPU_CAPTURE_PATH={}", path.display()),
                 format!("WGPU_CAPTURE_WIDTH={width}"),

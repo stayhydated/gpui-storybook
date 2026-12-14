@@ -21,6 +21,17 @@ fn tools_advertise_typed_inputs_outputs_and_annotations() {
     };
 
     let list = find(TOOL_LIST_STORIES);
+    assert_eq!(find(TOOL_READ_DOCS)["annotations"]["readOnlyHint"], true);
+    for name in [
+        TOOL_RUN_SUITE,
+        TOOL_INSPECT_STORY,
+        TOOL_WORKSHOP,
+        TOOL_WATCH,
+        TOOL_AFFECTED,
+        TOOL_COMPARE,
+    ] {
+        assert!(tools.iter().all(|tool| tool["name"] != name));
+    }
     assert_eq!(list["inputSchema"]["additionalProperties"], false);
     assert_eq!(
         list["outputSchema"]["properties"]["stories"]["type"],
@@ -141,8 +152,32 @@ fn tools_advertise_typed_inputs_outputs_and_annotations() {
 }
 
 #[test]
+fn recording_requires_both_a_recorder_and_interaction_permission() {
+    let automation = StorybookAutomation::with_recorder(|_| unreachable!());
+    for enabled in [false, true] {
+        let server = server_with_options(
+            automation.clone(),
+            StorybookMcpServerOptions::default().with_interaction(enabled),
+        )
+        .unwrap();
+        let tools = serde_json::to_value(server.list_tools()).unwrap();
+        assert_eq!(
+            tools
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|tool| tool["name"] == TOOL_RECORD_SCENARIO),
+            enabled
+        );
+    }
+}
+
+#[test]
 fn interaction_capability_gates_closed_tools_and_annotations() {
     let automation = StorybookAutomation::with_stories(vec![sample_story()]);
+    let drag = automation
+        .capabilities()
+        .contains(AutomationCapability::PointerDrag);
     let disabled = server_with_options(automation.clone(), StorybookMcpServerOptions::default())
         .expect("disabled server should build");
     let disabled_tools =
@@ -180,6 +215,11 @@ fn interaction_capability_gates_closed_tools_and_annotations() {
     };
 
     let actions = find(TOOL_LIST_ACTIONS);
+    assert!(
+        !tools
+            .iter()
+            .any(|tool| tool["name"] == TOOL_RECORD_SCENARIO)
+    );
     assert_eq!(actions["annotations"]["readOnlyHint"], true);
     assert_eq!(actions["annotations"]["openWorldHint"], false);
     assert_eq!(actions["outputSchema"]["additionalProperties"], false);
@@ -237,7 +277,13 @@ fn interaction_capability_gates_closed_tools_and_annotations() {
     let variants = run_steps["inputSchema"]["properties"]["steps"]["items"]["oneOf"]
         .as_array()
         .expect("steps should use oneOf");
-    assert_eq!(variants.len(), 12);
+    assert_eq!(variants.len(), if drag { 13 } else { 12 });
+    assert_eq!(
+        variants
+            .iter()
+            .any(|step| step["properties"]["type"]["const"] == "pointer_drag"),
+        drag
+    );
     assert!(
         variants
             .iter()

@@ -194,6 +194,69 @@ fn harness_window(cx: &mut gpui_kit::TestAppContext) -> gpui::WindowHandle<Inter
     })
 }
 
+#[gpui_kit::test]
+fn debug_steps_hold_the_lease_and_never_replay_input(cx: &mut gpui_kit::TestAppContext) {
+    let window = harness_window(cx);
+    let (response, mut receiver) = oneshot::channel();
+    let pending = Arc::new(AtomicBool::new(true));
+    let paused = Rc::new(std::cell::RefCell::new(None));
+    let gate = paused.clone();
+    let progress = Arc::new(AtomicUsize::new(0));
+    let harness = cx.update(|cx| window.entity(cx).unwrap());
+    cx.update_window(window.into(), |_, window, cx| {
+        let click = StoryInteractionStep::ClickTarget {
+            target_key: "harness".into(),
+            button: StoryMouseButton::Left,
+            click_count: 1,
+            modifiers: Default::default(),
+        };
+        let steps = prepare_test_steps(&[click.clone(), click.clone(), click], cx).unwrap();
+        schedule_story_interaction(
+            PreparedStoryInteraction::builder()
+                .request_id(91)
+                .story(interaction_story_snapshot())
+                .steps(steps)
+                .postconditions(Vec::new())
+                .response(response)
+                .step_hook(Rc::new(move |i, resume, _, _| {
+                    *gate.borrow_mut() = Some((i, resume))
+                }))
+                .progress(progress.clone())
+                .provider(Rc::new(NoCaptureProvider))
+                .operation(TestOperationGuard {
+                    pending: pending.clone(),
+                })
+                .build(),
+            window,
+        );
+    })
+    .unwrap();
+    for _ in 0..4 {
+        cx.update_window(window.into(), |_, window, cx| {
+            window.draw(cx).clear(cx);
+            window.simulate_next_frame(cx);
+        })
+        .unwrap();
+    }
+    for (expected, decision) in [(0, StepDecision::Step), (1, StepDecision::Stop)] {
+        let (index, resume) = paused.borrow_mut().take().expect("paused between steps");
+        assert_eq!(index, expected);
+        assert_eq!(cx.update(|cx| harness.read(cx).clicks), expected);
+        assert!(pending.load(Ordering::SeqCst));
+        cx.update_window(window.into(), |_, window, cx| resume(decision, window, cx))
+            .unwrap();
+    }
+    assert!(matches!(
+        receiver.try_recv().unwrap(),
+        Err(StorybookAutomationError::InteractionFailed {
+            steps_dispatched: 1,
+            ..
+        })
+    ));
+    assert!(!pending.load(Ordering::SeqCst));
+    assert_eq!(cx.update(|cx| harness.read(cx).clicks), 1);
+}
+
 async fn run_dynamic_target_interaction(
     target_visible: bool,
     request_id: u64,
@@ -402,6 +465,8 @@ async fn postcondition_retries_a_missing_value_until_it_is_rendered(
         cx.update_window(window.into(), |_, window, _| {
             schedule_postcondition_check(
                 InteractionRunner {
+                    on_step: None,
+                    step_hook: None,
                     request_id: 12,
                     story: interaction_story_snapshot(),
                     steps: VecDeque::new(),
@@ -478,6 +543,8 @@ async fn postcondition_timeout_preserves_dispatched_progress(cx: &mut gpui_kit::
         cx.update_window(window.into(), |_, window, _| {
             schedule_postcondition_check(
                 InteractionRunner {
+                    on_step: None,
+                    step_hook: None,
                     request_id: 13,
                     story: interaction_story_snapshot(),
                     steps: VecDeque::new(),

@@ -2,7 +2,7 @@ use gpui_kit::component::v_flex;
 use gpui_kit::{
     AnyView, App, AppContext as _, Context, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, ParentElement as _, Render, SharedString, Styled as _,
-    Subscription, Window, div,
+    Subscription, TaskExt as _, Window, div, prelude::FluentBuilder as _,
 };
 
 use crate::{
@@ -49,7 +49,7 @@ where
 
         Ok::<_, anyhow::Error>(())
     })
-    .detach();
+    .detach_and_log_err(cx);
 }
 
 struct StorybookShell {
@@ -100,6 +100,7 @@ impl StorybookShell {
     ) -> (Entity<StoryRoot>, Entity<Gallery>) {
         let gallery = cx
             .new(|cx| Gallery::new_without_automation_host(stories, None, automation, window, cx));
+        gallery.update(cx, |gallery, cx| gallery.install_extensions(&ui, cx));
         let root = cx.new(|cx| StoryRoot::new(title, gallery.clone(), ui, window, cx));
         (root, gallery)
     }
@@ -155,6 +156,7 @@ pub(crate) struct StoryRoot {
     focus_handle: FocusHandle,
     title_bar: Entity<AppTitleBar>,
     view: AnyView,
+    gallery: Option<Entity<Gallery>>,
     _preference_subscriptions: Vec<Subscription>,
 }
 
@@ -170,9 +172,9 @@ impl StoryRoot {
         let gallery = view.clone().downcast::<Gallery>().ok();
         let title_bar = cx.new(|cx| {
             let title_bar = AppTitleBar::new(title, ui, window, cx);
-            if let Some(gallery) = gallery {
-                title_bar.sidebar_child(move |_, cx| {
-                    Gallery::title_bar_sidebar_controls(gallery.clone(), cx)
+            if let Some(gallery) = gallery.clone() {
+                title_bar.sidebar_child(move |window, cx| {
+                    Gallery::title_bar_sidebar_controls(gallery.clone(), window, cx)
                 })
             } else {
                 title_bar
@@ -191,6 +193,7 @@ impl StoryRoot {
             focus_handle: cx.focus_handle(),
             title_bar,
             view,
+            gallery,
             _preference_subscriptions: preference_subscriptions,
         }
     }
@@ -204,15 +207,35 @@ impl Focusable for StoryRoot {
 
 impl Render for StoryRoot {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div().id("story-root").size_full().child(
-            v_flex().size_full().child(self.title_bar.clone()).child(
-                div()
-                    .track_focus(&self.focus_handle)
-                    .flex_1()
-                    .overflow_hidden()
-                    .child(self.view.clone()),
-            ),
-        )
+        div()
+            .id("story-root")
+            .size_full()
+            .when_some(self.gallery.clone(), |this, gallery| {
+                let panes = gallery.clone();
+                let commands = gallery.clone();
+                this.key_context("StoryGallery")
+                    .on_action(
+                        move |action: &crate::actions::WorkshopCommand, window, cx| {
+                            commands
+                                .update(cx, |gallery, cx| gallery.command(action.0, window, cx));
+                        },
+                    )
+                    .on_action(move |action: &crate::actions::CyclePane, window, cx| {
+                        panes.update(cx, |gallery, cx| gallery.cycle_pane(action.0, window, cx));
+                    })
+                    .on_action(move |_: &crate::actions::ToggleSearch, window, cx| {
+                        gallery.update(cx, |gallery, cx| gallery.focus_search(window, cx));
+                    })
+            })
+            .child(
+                v_flex().size_full().child(self.title_bar.clone()).child(
+                    div()
+                        .track_focus(&self.focus_handle)
+                        .flex_1()
+                        .overflow_hidden()
+                        .child(self.view.clone()),
+                ),
+            )
     }
 }
 
@@ -326,9 +349,9 @@ mod tests {
             )
         });
 
-        window
+        let mut result = window
             .update(cx, |shell, window, cx| {
-                let (response, mut result) = oneshot::channel();
+                let (response, result) = oneshot::channel();
                 shell.handle_automation_command(
                     StorybookAutomationCommand::OpenStory {
                         key: "crate-TableStory/expanded".to_owned(),
@@ -340,10 +363,6 @@ mod tests {
                     window,
                     cx,
                 );
-                result
-                    .try_recv()
-                    .expect("story-open response should be sent")
-                    .expect("table story should open");
                 assert_eq!(
                     shell
                         .gallery
@@ -361,7 +380,25 @@ mod tests {
                         .capture_route_id,
                     "crate-TableStory/expanded"
                 );
+                result
             })
             .expect("Storybook shell should open the automation route");
+        use gpui_kit::test::TestWindowExt as _;
+        let mut visual = gpui_kit::VisualTestContext::from_window(*window, cx);
+        for _ in 0..3 {
+            visual.update(|window, cx| {
+                window.render_frame(cx);
+                window.simulate_next_frame(cx);
+            });
+        }
+        // This synthetic table never renders an `expanded` section.
+        assert!(matches!(
+            result.try_recv().unwrap(),
+            Err(crate::automation::StorybookAutomationError::StoryNotFound { .. })
+        ));
+        assert_eq!(
+            automation.current_story().story.unwrap().capture_route_id,
+            "crate-TableStory"
+        );
     }
 }

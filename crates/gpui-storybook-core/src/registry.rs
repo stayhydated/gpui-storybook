@@ -1,5 +1,6 @@
 use crate::catalog::StaticControlSpec;
-use crate::story::StoryContainer;
+use crate::story::{Story, StoryContainer, StoryScenario};
+use gpui_kit::{App, Entity, Window};
 use serde::Serialize;
 use std::borrow::Borrow;
 
@@ -224,19 +225,45 @@ impl RegisteredStoryMetadata {
     }
 }
 
-/// Entry type for story registration
+/// One evaluation of a story's scenarios, paired with its concrete constructor.
+/// Preparing does not create a view, open a window, or run application hooks.
+pub struct PreparedStory {
+    scenarios: Vec<StoryScenario>,
+    build: fn(&mut Window, &mut App, Vec<StoryScenario>) -> Entity<StoryContainer>,
+}
+
+impl PreparedStory {
+    pub fn for_story<S: Story>() -> Self {
+        Self {
+            scenarios: S::scenarios(),
+            build: StoryContainer::panel_with_scenarios::<S>,
+        }
+    }
+
+    /// Inspect initial controls and presentation before choosing the window size.
+    pub fn scenarios(&self) -> &[StoryScenario] {
+        &self.scenarios
+    }
+
+    /// Construct a single view with the same scenarios used for planning.
+    pub fn create(self, window: &mut Window, cx: &mut App) -> Entity<StoryContainer> {
+        (self.build)(window, cx, self.scenarios)
+    }
+}
+
+/// Entry type for story registration.
 pub struct StoryEntry {
     pub key: StoryKey,
     pub name: StoryName,
     pub section: Option<StorySectionName>,
     pub section_order: Option<usize>,
-    pub create_fn:
-        fn(&mut ::gpui_kit::Window, &mut ::gpui_kit::App) -> ::gpui_kit::Entity<StoryContainer>,
+    prepare: fn() -> PreparedStory,
     pub crate_name: &'static str,
     pub crate_dir: &'static str,
     pub file: &'static str,
     pub line: u32,
     autodoc: StoryAutodoc,
+    source_preview: Option<&'static str>,
 }
 
 /// Compile-time source provenance for a registered story.
@@ -275,10 +302,7 @@ impl StoryEntry {
         name: &'static str,
         section: Option<&'static str>,
         section_order: Option<usize>,
-        create_fn: fn(
-            &mut ::gpui_kit::Window,
-            &mut ::gpui_kit::App,
-        ) -> ::gpui_kit::Entity<StoryContainer>,
+        prepare: fn() -> PreparedStory,
         source: StoryRegistrationSource,
     ) -> Self {
         let section = match section {
@@ -291,18 +315,36 @@ impl StoryEntry {
             name: StoryName::new(name),
             section,
             section_order,
-            create_fn,
+            prepare,
             crate_name: source.crate_name,
             crate_dir: source.crate_dir,
             file: source.file,
             line: source.line,
             autodoc: StoryAutodoc::new("", &[]),
+            source_preview: None,
         }
+    }
+
+    /// Resolve the scenario declarations for one instance without creating it.
+    pub fn prepare(&self) -> PreparedStory {
+        (self.prepare)()
     }
 
     /// Adds static documentation and control metadata to a registry entry.
     pub const fn with_autodoc(self, autodoc: StoryAutodoc) -> Self {
         Self { autodoc, ..self }
+    }
+
+    /// Embed the registration declaration for Docs without runtime source access.
+    pub const fn with_source_preview(self, source: &'static str) -> Self {
+        Self {
+            source_preview: Some(source),
+            ..self
+        }
+    }
+
+    pub const fn source_preview(&self) -> Option<&'static str> {
+        self.source_preview
     }
 
     /// Returns this story's stable machine key.
@@ -340,6 +382,36 @@ impl From<&StoryEntry> for RegisteredStoryMetadata {
 
 inventory::collect!(StoryEntry);
 
+/// Expose the same inventory to Frame Capture without registering a second
+/// constructor. Static routes use the Rust name; localized titles, filtering
+/// and substory discovery require a live gallery.
+#[cfg(feature = "capture")]
+impl frame_capture_routes::CaptureRouteRegistration for StoryEntry {
+    fn spec(&self) -> frame_capture::RouteSpec {
+        frame_capture::RouteSpec::new(
+            self.key.as_str(),
+            self.name.as_str(),
+            frame_capture::PixelSize::new(
+                crate::automation::DEFAULT_STORY_CAPTURE_WIDTH,
+                crate::automation::DEFAULT_STORY_CAPTURE_HEIGHT,
+            ),
+        )
+    }
+}
+
+/// Export sorted, unfiltered root routes for offline Frame Capture clients.
+/// Rejects duplicate registered keys before producing a catalog.
+#[cfg(feature = "capture")]
+pub fn static_capture_catalog()
+-> Result<frame_capture::CaptureRouteCatalog, frame_capture_routes::RegisteredRouteError> {
+    use frame_capture_routes::CaptureRouteRegistration as _;
+    frame_capture_routes::validate_registered_routes_for::<StoryEntry>()?;
+    let routes = frame_capture_routes::registered_routes_for::<StoryEntry>();
+    Ok(frame_capture::CaptureRouteCatalog::from_specs(
+        routes.into_iter().map(|entry| entry.spec()),
+    ))
+}
+
 /// Entry type for init function registration
 pub struct InitEntry {
     pub init_fn: fn(&mut ::gpui_kit::App),
@@ -353,14 +425,11 @@ inventory::collect!(InitEntry);
 #[cfg(test)]
 mod tests {
     use super::{
-        RegisteredStoryMetadata, StoryContainer, StoryEntry, StoryKey, StoryName,
+        PreparedStory, RegisteredStoryMetadata, StoryEntry, StoryKey, StoryName,
         StoryRegistrationSource, StorySectionName,
     };
 
-    fn unused_create_fn(
-        _: &mut ::gpui_kit::Window,
-        _: &mut ::gpui_kit::App,
-    ) -> ::gpui_kit::Entity<StoryContainer> {
+    fn unused_create_fn() -> PreparedStory {
         unreachable!("story creation is not used in this test");
     }
 

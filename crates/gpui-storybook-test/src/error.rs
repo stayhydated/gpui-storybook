@@ -3,6 +3,10 @@ use super::*;
 /// Errors emitted by planning, configuring, rendering, and checking cases.
 #[derive(Debug, Error)]
 pub enum StorybookTestError {
+    /// Scenario execution or encoding failed before publication.
+    #[cfg(feature = "video")]
+    #[error("scenario recording failed: {message}")]
+    Recording { message: String },
     /// No registered story matched a requested key.
     #[error("story `{key}` was not found in inventory")]
     StoryNotFound { key: String },
@@ -77,6 +81,8 @@ impl StorybookTestError {
     /// Returns a stable category suitable for matrix JSON reports.
     pub const fn kind(&self) -> &'static str {
         match self {
+            #[cfg(feature = "video")]
+            Self::Recording { .. } => "recording",
             Self::StoryNotFound { .. } => "story_not_found",
             Self::DuplicateStoryKey { .. } => "duplicate_story_key",
             Self::StoryNotExecutable { .. } => "story_not_executable",

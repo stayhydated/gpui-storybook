@@ -442,12 +442,21 @@ struct WindowProbe {
 
 impl gpui::Render for WindowProbe {
     fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        use gpui::{ParentElement as _, Styled as _};
+        use gpui::{ParentElement as _, StatefulInteractiveElement as _, Styled as _};
         let content = div()
             .size_full()
             .child(div().id("value").storybook_value(self.value));
         let content = if self.target_visible {
-            content.child(div().id("increment").storybook_target())
+            use gpui_kit::TestSupportExt as _;
+            content.child(
+                div()
+                    .id("increment")
+                    .test_support()
+                    .role(gpui::Role::Button)
+                    .aria_label("Increment counter")
+                    .size_full()
+                    .storybook_target(),
+            )
         } else {
             content
         };
@@ -495,6 +504,18 @@ fn rendered_windows_and_app_contexts_keep_same_route_keys_independent() {
             })
             .unwrap();
         assert_eq!(values[0].value, serde_json::json!(expected));
+        #[cfg(feature = "driver")]
+        app.update(|cx| {
+            window
+                .update(cx, |_, window, cx| {
+                    let targets = interaction_targets("shared-route", window, cx).unwrap();
+                    assert_eq!(targets.len(), 1);
+                    let observed = targets[0].observed.as_ref().unwrap();
+                    assert!(observed.visible);
+                    assert_eq!(observed.label.as_deref(), Some("Increment counter"));
+                })
+                .unwrap();
+        });
     }
 
     first_app.update(|cx| {

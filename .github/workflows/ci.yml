@@ -1,9 +1,10 @@
 name: ci
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, wayland-render-image, "feat/**"]
 
 permissions:
   contents: read
@@ -79,20 +80,85 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo test --workspace --all-features --locked
 
+      - name: Checkout pull request reference
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: target/reference
+          persist-credentials: false
+
+      - name: Render gallery and run visual review
+        if: runner.os == 'Linux'
+        env:
+          RUST_LOG: error
+        run: |
+          cargo build --locked --all-features -p gpui-storybook-example-story -p gpui-storybook-cli
+          host=target/debug/gpui-storybook-example-story
+          refs=baselines/linux
+          if [[ ! -d "$refs" && -f target/reference/crates/gpui-storybook/src/desktop.rs ]]; then
+            cargo build --manifest-path target/reference/Cargo.toml --locked --all-features \
+              -p gpui-storybook-example-story --target-dir target/reference-build
+            refs=target/base-images
+            target/debug/gpui-storybook --host target/reference-build/debug/gpui-storybook-example-story review "$refs"
+          fi
+          target/debug/gpui-storybook --host "$host" review target/review --baselines "$refs"
+          sed -E 's/\[([^]]*)\]\([^)]+\)/\1/g' target/review/review.md >> "$GITHUB_STEP_SUMMARY"
+          target/debug/gpui-storybook --host "$host" --artifacts target/review/test test
+          python3 scripts/workshop-smoke.py "$host"
+
+      - name: Upload visual report and failure bundles
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: storybook-review-${{ github.sha }}
+          path: target/review/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Verify portable and MCP scenario recordings without a display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install --no-install-recommends -y ffmpeg
+          env -u DISPLAY -u WAYLAND_DISPLAY cargo test --locked \
+            -p gpui-storybook-example-story --all-features \
+            --test portable_video --test mcp_session -- --ignored
+
       - name: Run macOS tests with every supported feature
         if: runner.os == 'macOS'
         run: >-
           cargo test --workspace --all-features --locked
           --exclude gpui-storybook-launch
 
-      - name: Run Windows tests outside unsupported MCP crates
+      - name: Run Windows tests with every supported feature
         if: runner.os == 'Windows'
+        shell: pwsh
         env:
           RUSTC_WRAPPER: ""
-        run: >-
-          cargo test --workspace --locked
-          --exclude gpui-storybook-launch
-          --exclude gpui-storybook-mcp
+        run: |
+          $icd = Get-ChildItem "$env:ProgramFiles/Google/Chrome/Application" -Recurse -Filter vk_swiftshader_icd.json |
+            Select-Object -First 1
+          if (!$icd) { throw "Chrome SwiftShader is missing" }
+          # Cargo also runs tests from per-target build/.../out directories.
+          # Keep the loader and its driver together, discoverable from any test.
+          if (!(Test-Path "$($icd.DirectoryName)/vulkan-1.dll")) { throw "Vulkan loader is missing" }
+          $env:PATH = "$($icd.DirectoryName);$env:PATH"
+          $env:VK_DRIVER_FILES = $icd.FullName
+          $env:VK_ICD_FILENAMES = $icd.FullName
+          # The hosted runner is elevated: the Vulkan loader ignores driver
+          # environment overrides. Register the installed ICD for this test only.
+          $drivers = 'HKLM:\SOFTWARE\Khronos\Vulkan\Drivers'
+          if (!(Test-Path $drivers)) { New-Item -Path $drivers -Force | Out-Null }
+          $added = (Get-Item $drivers).GetValueNames() -notcontains $icd.FullName
+          if ($added) {
+            New-ItemProperty -Path $drivers -Name $icd.FullName -PropertyType DWord -Value 0 | Out-Null
+          }
+          try {
+            cargo test --workspace --all-features --locked --exclude gpui-storybook-launch
+            if ($LASTEXITCODE -ne 0) { throw "Windows tests failed with exit code $LASTEXITCODE" }
+          } finally {
+            if ($added) { Remove-ItemProperty -Path $drivers -Name $icd.FullName }
+          }
 
   fmt:
     runs-on: ubuntu-latest
@@ -172,6 +238,8 @@ jobs:
         uses: ./.github/actions/install-linux-deps
 
       - name: Verify publishable packages and their release graph
+        env:
+          CARGO_TERM_COLOR: never
         run: cargo publish --workspace --dry-run --locked
 
   machete:
@@ -301,7 +369,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        selection: [default, no-default, macros, inspector, performance, capture, mcp]
+        selection: [default, no-default, macros, inspector, performance, driver, capture, video, mcp]
     steps:
       - uses: actions/checkout@v7
         with:

@@ -615,9 +615,9 @@ dependencies = [
 
 [[package]]
 name = "attribute-dsl"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f16e543fba9f00007b0904c54789e971688b5879c9ee83e473b8d786c0ad0dc"
+checksum = "ec3899bceb03873afb9ed973c460890269cbe56f0ebf242afd667d16648eb74d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -2093,6 +2093,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "frame-capture"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2491e2e032c49dab81b4e27d11ad9437a69a25bb205a12ebc4d1e81922547ed3"
+dependencies = [
+ "bon",
+ "derive_more",
+ "frame-capture-toml",
+ "koruma",
+ "serde",
+ "serde_with",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "frame-capture-toml"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9d354f59f18fbbcd8dd439e4dffb75b3e98526574e2d612417b0447b99301e20"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
 name = "freetype-sys"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2979,7 +3005,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "gpui-es-fluent",
  "gpui-kit",
@@ -2997,7 +3023,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-automation"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "schemars",
  "serde",
@@ -3007,7 +3033,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-automation-gpui"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "bon",
  "gpui",
@@ -3021,7 +3047,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-core"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -3030,6 +3056,7 @@ dependencies = [
  "es-fluent-build",
  "es-fluent-manager-core",
  "es-fluent-manager-embedded",
+ "frame-capture",
  "gpui-es-fluent",
  "gpui-kit",
  "gpui-storybook-automation",
@@ -3042,11 +3069,13 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "strum",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
  "unic-langid",
  "url",
+ "web-time",
 ]
 
 [[package]]
@@ -3059,10 +3088,11 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-macros"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "darling",
  "heck 0.5.0",
+ "prettyplease",
  "proc-macro2",
  "quote",
  "syn 3.0.10",
@@ -3070,7 +3100,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-preferences"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "fluent-langneg 0.14.2",
  "schemars",
@@ -3087,7 +3117,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-toml"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",
@@ -3979,9 +4009,9 @@ checksum = "6e44b0a4eaa4c82f441d50a963f2d5f05a787240aeee097597033e72accfd22f"
 
 [[package]]
 name = "indexmap"
-version = "2.14.2"
+version = "2.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
+checksum = "79f7d9f3c5adb32b20c91a75e49ba642d67cf8a0c3df7432e685f2bfefa14b78"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.2",
@@ -4287,9 +4317,9 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "koruma"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1bb3c605d45a960b8c12cc4be22e3ca21b51be0149fdf0229201590a862529df"
+checksum = "7017fc26c0c1cad1af19c5aaa8aaf21a99a38b2e901c97cd381085763f2e3ccb"
 dependencies = [
  "koruma-core",
  "koruma-derive",
@@ -4297,15 +4327,15 @@ dependencies = [
 
 [[package]]
 name = "koruma-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a7ef575b9cc36503c96ef250079b2f1d06d99842d15e36f46014ba0c56a8f5d"
+checksum = "f25f3cef60fad03370ab994b75d6eff92c73e611ab8144581f11a789f3a615e3"
 
 [[package]]
 name = "koruma-derive"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85a31719f1cfb99e98020d9d26b2b2b09de892a457fd65856ef644eb126dfcec"
+checksum = "35ae97c73cfa9b1a50667d62353e9034ee2d4889e15e08069d52e5e9c69d34d3"
 dependencies = [
  "heck 0.5.0",
  "koruma-derive-core",
@@ -4317,9 +4347,9 @@ dependencies = [
 
 [[package]]
 name = "koruma-derive-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b3e3c6e7b53bc6215274bcd0ab04f0a6ed6113fc12462c1e6d38deec621275e"
+checksum = "b121ac7ded2c00b6cd7d075f6eca11b9f1d5e661324a721debbffd25bd80ae80"
 dependencies = [
  "attribute-dsl",
  "heck 0.5.0",
@@ -6774,6 +6804,28 @@ dependencies = [
  "itoa",
  "ryu",
  "serde",
+]
+
+[[package]]
+name = "serde_with"
+version = "3.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "56cb1ca7c93ae63d6439b5250f6b6b040f7e121f32e5dd2f5d523dd4149b3204"
+dependencies = [
+ "serde_core",
+ "serde_with_macros",
+]
+
+[[package]]
+name = "serde_with_macros"
+version = "3.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cff15a7c864bbec77d9586ca6822bc7c369bdf19e9243134a62b0b51ce26b31f"
+dependencies = [
+ "darling",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

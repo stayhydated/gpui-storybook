@@ -3,15 +3,18 @@
 [![crates.io: gpui-storybook-launch][crate-badge]][crate]
 
 `gpui-storybook-launch` runs a child command inside a private [Fakeland] Wayland
-session on Linux, supplying the compositor-driven frame callbacks required by
-GPUI Storybook MCP and startup capture without using the physical display.
+session on Linux to exercise the native Wayland platform without a physical
+display. The default offscreen Storybook MCP host runs without a compositor.
 
 Requires Rust 1.100 or newer, Linux, `fakeland` on `PATH`, and a working Wgpu
 adapter for the child GPUI application.
 
-For live Wayland window capture on GPUI Kit 1.0, apply the GPUI 0.3.0
-backend patches from the [`wayland-render-image` branch][wayland-patches].
-Use `gpui-storybook-test` for portable headless captures on Linux.
+Fakeland supplies frame callbacks. For live Wayland window PNGs, use this
+checkout's two [pinned backend patches][wayland-patches]. Standalone GPUI
+0.3.0 lacks native image readback; without the patches, use the offscreen
+gallery for PNGs.
+
+[wayland-patches]: https://github.com/stayhydated/gpui-storybook/tree/wayland-render-image
 
 ## Commands
 
@@ -20,6 +23,7 @@ prerequisites available, run the story example as the child command after `--`:
 
 ```sh
 GPUI_STORYBOOK_MCP_STDIO=1 \
+GPUI_STORYBOOK_HEADLESS=0 \
 gpui-storybook-launch -- cargo run -p gpui-storybook-example-story --features mcp
 ```
 
@@ -35,4 +39,3 @@ Inside the child, `WAYLAND_DISPLAY` selects the private display and
 [Fakeland]: https://github.com/zortax/fakeland
 [crate-badge]: https://img.shields.io/crates/v/gpui-storybook-launch.svg?label=gpui-storybook-launch
 [crate]: https://crates.io/crates/gpui-storybook-launch
-[wayland-patches]: https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml

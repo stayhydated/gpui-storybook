@@ -12,6 +12,7 @@ mod scenario;
 mod semantic;
 mod snapshot;
 mod validation;
+mod workshop;
 
 pub use backend::*;
 pub use controls::*;
@@ -21,6 +22,7 @@ pub use scenario::*;
 pub use semantic::*;
 pub use snapshot::*;
 pub use validation::*;
+pub use workshop::*;
 
 pub const DEFAULT_STORY_CAPTURE_WIDTH: u32 = 1280;
 pub const DEFAULT_STORY_CAPTURE_HEIGHT: u32 = 720;

@@ -1,5 +1,6 @@
 //! MCP tool definitions, request decoding, and automation error mapping.
 
+mod affected;
 mod input;
 mod registry;
 mod schema;
@@ -23,7 +24,7 @@ use serde_json::{Value, json};
 
 use crate::{
     CaptureLaunchEnv, ControlValue, STDIO_ENV_VAR, StoryViewportPreset, StorybookMcpError,
-    StorybookMcpServerOptions, capture::storybook_capture_env,
+    StorybookMcpServerOptions,
 };
 
 pub(crate) use input::*;
@@ -33,8 +34,16 @@ pub use registry::{
 pub(crate) use schema::*;
 
 pub const TOOL_LIST_STORIES: &str = "storybook_list_stories";
+pub const TOOL_READ_DOCS: &str = "storybook_read_docs";
+pub const TOOL_INSPECT_STORY: &str = "storybook_inspect_story";
+pub const TOOL_RUN_SUITE: &str = "storybook_run_suite";
+pub const TOOL_COMPARE: &str = "storybook_compare";
+pub const TOOL_AFFECTED: &str = "storybook_affected";
+pub const TOOL_WORKSHOP: &str = "storybook_workshop";
+pub const TOOL_WATCH: &str = "storybook_watch";
 pub const TOOL_LIST_SCENARIOS: &str = "storybook_list_scenarios";
 pub const TOOL_RUN_SCENARIO: &str = "storybook_run_scenario";
+pub const TOOL_RECORD_SCENARIO: &str = "storybook_record_scenario";
 pub const TOOL_GET_STORY: &str = "storybook_get_story";
 pub const TOOL_CURRENT_STORY: &str = "storybook_current_story";
 pub const TOOL_OPEN_STORY: &str = "storybook_open_story";
@@ -147,7 +156,7 @@ where
     Ok(tool)
 }
 
-fn interaction_tool() -> Result<McpTypedTool<RunStepsInput>, McpToolError> {
+fn interaction_tool(drag: bool) -> Result<McpTypedTool<RunStepsInput>, McpToolError> {
     let mut tool = tool::<RunStepsInput>(
         TOOL_RUN_STEPS,
         "Run Steps",
@@ -172,7 +181,10 @@ fn interaction_tool() -> Result<McpTypedTool<RunStepsInput>, McpToolError> {
             nullable_schema(McpSchema::object().with_additional_properties(control_value_schema()))
                 .into_value(),
         );
-        properties.insert("steps".to_owned(), interaction_steps_schema().into_value());
+        properties.insert(
+            "steps".to_owned(),
+            interaction_steps_schema(drag).into_value(),
+        );
         properties.insert(
             "capture".to_owned(),
             nullable_schema(interaction_capture_request_schema()).into_value(),
@@ -374,13 +386,18 @@ fn decode_interaction_request(input: RunStepsInput) -> StoryInteractionRequest {
         width: input.width,
         height: input.height,
         viewport: input.viewport.map(SchemarsValue::into_inner),
-        presentation: None,
+        presentation: input.presentation.map(SchemarsValue::into_inner),
         steps: input
             .steps
             .into_iter()
             .map(SchemarsValue::into_inner)
             .collect(),
-        postconditions: Vec::new(),
+        postconditions: input
+            .postconditions
+            .unwrap_or_default()
+            .into_iter()
+            .map(SchemarsValue::into_inner)
+            .collect(),
         capture: input.capture.map(SchemarsValue::into_inner),
     }
 }
@@ -551,7 +568,7 @@ pub(crate) fn build_capture_launch_env(
     let size = FrameCaptureLaunchEnv::optional_size(width, height)?;
     let mut env = FrameCaptureLaunchEnv::builder()
         .route_id(input.story_key)?
-        .env(storybook_capture_env())
+        .env(frame_capture::CaptureEnv::frame_capture())
         .maybe_output_path(input.output_path)?
         .maybe_frame(input.frame)?
         .maybe_size(size)?
@@ -574,36 +591,15 @@ pub(crate) fn build_capture_launch_env(
         cargo_args.extend(["--bin".to_string(), bin]);
     }
 
-    let command = cargo_launch_command(&cargo_args);
+    let command = std::iter::once("cargo".to_owned())
+        .chain(cargo_args.iter().cloned())
+        .collect();
 
     Ok(CaptureLaunchEnv {
         env,
         cargo_args,
         command,
     })
-}
-
-fn cargo_launch_command(cargo_args: &[String]) -> Vec<String> {
-    #[cfg(target_os = "linux")]
-    let command_prefix = &["gpui-storybook-launch", "--", "cargo"];
-
-    #[cfg(not(target_os = "linux"))]
-    let command_prefix = &["cargo"];
-
-    cargo_launch_command_for(command_prefix, cargo_args)
-}
-
-pub(crate) fn cargo_launch_command_for(
-    command_prefix: &[&str],
-    cargo_args: &[String],
-) -> Vec<String> {
-    let mut command = command_prefix
-        .iter()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>();
-
-    command.extend(cargo_args.iter().cloned());
-    command
 }
 
 async fn run_backend_steps(

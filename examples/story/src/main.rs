@@ -1,5 +1,3 @@
-use gpui_storybook::Assets;
-
 fn main() {
     tracing_subscriber::fmt()
         .with_writer(std::io::stderr)
@@ -9,7 +7,5 @@ fn main() {
         )
         .init();
 
-    gpui_kit::application()
-        .with_assets(Assets)
-        .run(gpui_storybook_example_story::launch_storybook);
+    gpui_storybook::run_storybook(gpui_storybook_example_story::launch_storybook);
 }

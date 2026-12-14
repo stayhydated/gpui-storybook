@@ -2,20 +2,21 @@
 
 This guide adds a gallery-style Storybook binary to an existing GPUI workspace.
 When setup is complete, running the package opens a window containing every
-linked and enabled story plus the right-side workbench.
+linked and enabled story plus the resizable workbench.
 
 ## Prerequisites
 
 You need:
 
 - an existing GPUI application or workspace;
-- a native application entry point built with `gpui_kit::application()`;
+- a desktop application entry point using `gpui_storybook::run_storybook`;
 - embedded Fluent resources and a typed language enum;
 - compatible versions of GPUI Kit and the Fluent integration crates.
 
-Use the `wayland-render-image` checkout with Rust 1.100, GPUI Kit 1.0,
-gpui-es-fluent 0.8, iso-types 0.3, and the es-fluent 0.23 family. The
-branch's workspace version is not the published Storybook 0.10 release.
+Use Storybook 0.12 with Rust 1.100, GPUI Kit 1.0, gpui-es-fluent 0.8,
+iso-types 0.3, and the es-fluent 0.23 family.
+The optional driver uses the same published Kit release. Use standalone
+GPUI 0.3.0 consistently for dependencies that exchange GPUI types.
 
 ## Add the Storybook package dependencies
 
@@ -27,8 +28,8 @@ look like this:
 [dependencies]
 es-fluent.workspace = true
 es-fluent-manager-embedded.workspace = true
-gpui-kit.workspace = true
 gpui-es-fluent.workspace = true
+gpui-kit.workspace = true
 gpui-storybook.workspace = true
 iso-types.workspace = true
 rust-embed.workspace = true
@@ -119,13 +120,11 @@ Create one stable `ConsumerId` for the Storybook binary. Call `init`, await
 the returned readiness task, and then construct the Storybook window:
 
 ```rust
-use gpui_storybook::{Assets, ConsumerId, StorybookOptions, StorybookWindow};
+use gpui_storybook::{ConsumerId, StorybookOptions, StorybookWindow};
 use my_app_storybook::i18n::{self, Languages};
 
 fn main() {
-    let app = gpui_kit::application().with_assets(Assets);
-
-    app.run(|cx| {
+    gpui_storybook::run_storybook(|cx| {
         let options = StorybookOptions::new(
             ConsumerId::new("my-app-storybook").expect("valid consumer id"),
             Languages::default(),
@@ -145,7 +144,7 @@ fn main() {
 
             cx.update(|cx| {
                 gpui_storybook::create_storybook_window(
-                    "My App - Stories",
+                    env!("CARGO_PKG_NAME"),
                     |window, cx| {
                         let stories = gpui_storybook::generate_stories(window, cx);
                         StorybookWindow::new(stories)
@@ -172,9 +171,9 @@ Run the package that owns the entry point:
 cargo run -p my-app-storybook
 ```
 
-The `mcp` feature supports Linux and macOS and produces a compile-time error on
-Windows. Linux MCP and startup-capture sessions use the same application on
-a private Fakeland display. macOS uses GPUI's native image renderer. The
+The `mcp` feature supports Linux, macOS and Windows. Linux stdio and startup
+PNG sessions use an offscreen gallery. Windows and macOS use native windows
+unless you select `GPUI_STORYBOOK_HEADLESS=1`. The
 [automation guide](automation.md) covers the platform launch commands.
 
 The window should list every linked story allowed by the active

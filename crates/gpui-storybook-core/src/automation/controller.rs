@@ -1,6 +1,16 @@
 use super::*;
 
 pub(crate) enum StorybookAutomationCommand {
+    Workshop {
+        request: WorkshopRequest,
+        response: oneshot::Sender<Result<WorkshopSnapshot, StorybookAutomationError>>,
+    },
+    Documentation {
+        response: oneshot::Sender<Result<Vec<StoryDocumentation>, StorybookAutomationError>>,
+    },
+    Inspect {
+        response: oneshot::Sender<Result<StoryInspection, StorybookAutomationError>>,
+    },
     OpenStory {
         key: String,
         response: oneshot::Sender<Result<StoryCurrentSnapshot, StorybookAutomationError>>,
@@ -8,6 +18,7 @@ pub(crate) enum StorybookAutomationCommand {
     },
     CaptureCurrentStory {
         request_id: u64,
+        frame: frame_capture::CaptureFrame,
         request: StoryScreenshotRequest,
         response: oneshot::Sender<Result<StoryCaptureSnapshot, StorybookAutomationError>>,
         operation: AutomationOperationGuard,
@@ -38,6 +49,7 @@ pub(crate) enum StorybookAutomationCommand {
     },
     RunSteps {
         request_id: u64,
+        debug: bool,
         request: StoryInteractionRequest,
         /// Recreate the concrete story entity before preparing this batch.
         /// Scenario runs set this so every invocation starts at constructor
@@ -53,11 +65,13 @@ pub(crate) enum StorybookAutomationCommand {
 pub(crate) type StorybookAutomationCommandReceiver =
     mpsc::UnboundedReceiver<StorybookAutomationCommand>;
 
-pub(crate) struct AutomationOperationGuard {
+pub(crate) type AutomationOperationGuard = Arc<AutomationLease>;
+
+pub(crate) struct AutomationLease {
     pub(super) pending: Arc<AtomicBool>,
 }
 
-impl Drop for AutomationOperationGuard {
+impl Drop for AutomationLease {
     fn drop(&mut self) {
         self.pending.store(false, Ordering::SeqCst);
     }
@@ -82,9 +96,15 @@ impl StorybookAutomationReadiness {
     }
 }
 
+/// A synchronous exporter invoked on a dedicated worker with an isolated GPUI app.
+pub type ScenarioRecorder =
+    fn(StoryRecordingRequest) -> Result<StoryRecordingSnapshot, StorybookAutomationError>;
+
 pub struct StorybookAutomation {
+    updates: watch::Sender<std::collections::VecDeque<WorkshopEvent>>,
+    pub(super) recorder: Option<ScenarioRecorder>,
     state: Mutex<StorybookAutomationState>,
-    command_tx: mpsc::UnboundedSender<StorybookAutomationCommand>,
+    pub(super) command_tx: mpsc::UnboundedSender<StorybookAutomationCommand>,
     command_rx: Mutex<Option<mpsc::UnboundedReceiver<StorybookAutomationCommand>>>,
     live_host_attached: AtomicBool,
     startup_wait_required: AtomicBool,
@@ -128,17 +148,65 @@ pub fn story_snapshot_from_container(
 }
 
 impl StorybookAutomation {
+    pub(crate) fn publish(&self, kind: &str, story_key: Option<String>, detail: impl Into<String>) {
+        self.updates.send_modify(|events| {
+            let sequence = events.back().map_or(1, |e| e.sequence + 1);
+            if events.len() >= 256 {
+                events.pop_front();
+            }
+            events.push_back(WorkshopEvent {
+                sequence,
+                kind: kind.into(),
+                story_key,
+                detail: detail.into(),
+            });
+        });
+    }
+
+    pub(super) async fn changes(&self, after: u64, timeout_ms: u32) -> WorkshopUpdates {
+        let mut rx = self.updates.subscribe();
+        #[cfg(not(target_family = "wasm"))]
+        if timeout_ms > 0 && rx.borrow_and_update().back().map_or(0, |e| e.sequence) == after {
+            let _ = tokio::time::timeout(
+                std::time::Duration::from_millis(u64::from(timeout_ms.min(30000))),
+                rx.changed(),
+            )
+            .await;
+        }
+        #[cfg(target_family = "wasm")]
+        let _ = timeout_ms;
+        let events = rx.borrow();
+        let cursor = events.back().map_or(0, |e| e.sequence);
+        WorkshopUpdates {
+            cursor,
+            missed: after > cursor
+                || events
+                    .front()
+                    .is_some_and(|e| e.sequence > after.saturating_add(1)),
+            events: events
+                .iter()
+                .filter(|e| e.sequence > after)
+                .cloned()
+                .collect(),
+        }
+    }
     pub fn new() -> SharedStorybookAutomation {
-        Self::build(Vec::new(), true)
+        Self::build(Vec::new(), true, None)
+    }
+
+    /// Attach a portable exporter before the first MCP capability negotiation.
+    pub fn with_recorder(recorder: ScenarioRecorder) -> SharedStorybookAutomation {
+        Self::build(Vec::new(), true, Some(recorder))
     }
 
     pub fn with_stories(stories: Vec<StorySnapshot>) -> SharedStorybookAutomation {
-        Self::build(stories, false)
+        Self::build(stories, false, None)
     }
 
     fn build(
         stories: Vec<StorySnapshot>,
         startup_wait_required: bool,
+        recorder: Option<ScenarioRecorder>,
     ) -> SharedStorybookAutomation {
         let (command_tx, command_rx) = mpsc::unbounded_channel();
         let current_story_key = stories.first().map(|story| story.key.clone());
@@ -148,6 +216,8 @@ impl StorybookAutomation {
         });
 
         Arc::new(Self {
+            updates: watch::channel(Default::default()).0,
+            recorder,
             state: Mutex::new(StorybookAutomationState {
                 stories,
                 current_story_key,
@@ -333,6 +403,15 @@ impl StorybookAutomation {
         &self,
         request: StoryScreenshotRequest,
     ) -> Result<StoryCaptureSnapshot, StorybookAutomationError> {
+        self.capture_at_frame(request, frame_capture::CaptureFrame::new(1))
+            .await
+    }
+
+    pub(super) async fn capture_at_frame(
+        &self,
+        request: StoryScreenshotRequest,
+        frame: frame_capture::CaptureFrame,
+    ) -> Result<StoryCaptureSnapshot, StorybookAutomationError> {
         if !self.live_host_attached.load(Ordering::SeqCst) {
             return Err(StorybookAutomationError::NoLiveHost);
         }
@@ -344,6 +423,7 @@ impl StorybookAutomation {
         self.command_tx
             .send(StorybookAutomationCommand::CaptureCurrentStory {
                 request_id,
+                frame,
                 request,
                 response,
                 operation,
@@ -458,13 +538,157 @@ impl StorybookAutomation {
         fresh_story: bool,
     ) -> Result<StoryInteractionSnapshot, StorybookAutomationError> {
         interaction::validate_interaction_request(&request)?;
-        let (response, receiver) = self.live_command_channel()?;
+        self.submit_steps(request, fresh_story, false, self.begin_operation()?)
+            .await
+    }
+
+    pub(crate) async fn debug_scenario(
+        &self,
+        key: &str,
+        scenario_key: &str,
+    ) -> Result<StoryScenarioRunSnapshot, StorybookAutomationError> {
+        let story = self.get_story(key)?;
+        let scenario = find_scenario(&story, scenario_key)?;
+        let request = scenario.interaction_request(key);
+        self.capabilities().validate_interaction(&request)?;
+        let interaction = self
+            .submit_steps(request, true, true, self.begin_operation()?)
+            .await?;
+        Ok(StoryScenarioRunSnapshot {
+            scenario,
+            interaction,
+        })
+    }
+
+    /// Recreate a fixture and replay through a chosen step. Partial previews
+    /// omit final assertions and capture; they never resume a previous batch.
+    pub async fn replay_through(
+        &self,
+        key: &str,
+        scenario: &str,
+        count: usize,
+    ) -> Result<StoryScenarioRunSnapshot, StorybookAutomationError> {
+        let story = self.get_story(key)?;
+        let mut scenario = find_scenario(&story, scenario)?;
+        if count == 0 || count > scenario.steps.len() {
+            return Err(StorybookAutomationError::InvalidInteractionRequest {
+                message: "step outside scenario".into(),
+            });
+        }
+        if count < scenario.steps.len() {
+            scenario.steps.truncate(count);
+            scenario.capture = None;
+            scenario.postconditions.clear();
+        }
+        let interaction = self
+            .run_steps_with_options(scenario.interaction_request(key), true)
+            .await?;
+        Ok(StoryScenarioRunSnapshot {
+            scenario,
+            interaction,
+        })
+    }
+
+    /// Hold one lease across the entire suite, including a dispatched case
+    /// whose caller disconnected. No failed case is retried.
+    pub async fn run_suite(
+        &self,
+        keys: Option<Vec<String>>,
+    ) -> Result<StorySuiteReport, StorybookAutomationError> {
+        let stories = self.stories();
+        if let Some(keys) = &keys {
+            for key in keys {
+                if !stories.iter().any(|story| story.key == *key) {
+                    return Err(StorybookAutomationError::StoryNotFound { key: key.clone() });
+                }
+            }
+        }
+        let mut cases = Vec::new();
+        for story in &stories {
+            if keys.as_ref().is_some_and(|keys| !keys.contains(&story.key)) {
+                continue;
+            }
+            for scenario in &story.scenarios {
+                let request = scenario.interaction_request(&story.key);
+                self.capabilities().validate_interaction(&request)?;
+                cases.push((&story.key, &scenario.key, request));
+            }
+        }
+        if cases.is_empty() {
+            return Err(StorybookAutomationError::InvalidInteractionRequest {
+                message: "No scenarios matched the suite selection".into(),
+            });
+        }
         let operation = self.begin_operation()?;
+        let mut report = StorySuiteReport::default();
+        for (story_key, scenario_key, request) in cases {
+            self.publish("scenario_started", Some(story_key.clone()), scenario_key);
+            let start = web_time::Instant::now();
+            let (steps_dispatched, error) = match self
+                .submit_steps(request, true, false, operation.clone())
+                .await
+            {
+                Ok(result) => {
+                    report.passed += 1;
+                    (result.steps_dispatched, None)
+                },
+                Err(
+                    error @ (StorybookAutomationError::NoLiveHost
+                    | StorybookAutomationError::HostDisconnected { .. }),
+                ) => return Err(error),
+                Err(error) => {
+                    report.failed += 1;
+                    let progress = match &error {
+                        StorybookAutomationError::InteractionFailed {
+                            steps_dispatched, ..
+                        } => *steps_dispatched,
+                        _ => 0,
+                    };
+                    (progress, Some(error.to_string()))
+                },
+            };
+            self.publish(
+                if error.is_some() {
+                    "scenario_failed"
+                } else {
+                    "scenario_passed"
+                },
+                Some(story_key.clone()),
+                scenario_key,
+            );
+            report.results.push(ScenarioResult {
+                duration_ms: start.elapsed().as_millis() as u64,
+                story_key: story_key.clone(),
+                scenario_key: scenario_key.clone(),
+                steps_dispatched,
+                error,
+            });
+        }
+        Ok(report)
+    }
+
+    pub(crate) async fn replay_recording(
+        &self,
+        request: StoryInteractionRequest,
+    ) -> Result<StoryInteractionSnapshot, StorybookAutomationError> {
+        self.capabilities().validate_interaction(&request)?;
+        self.run_steps_with_options(request, true).await
+    }
+
+    async fn submit_steps(
+        &self,
+        request: StoryInteractionRequest,
+        fresh_story: bool,
+        debug: bool,
+        operation: AutomationOperationGuard,
+    ) -> Result<StoryInteractionSnapshot, StorybookAutomationError> {
+        let (response, receiver) = self.live_command_channel()?;
         let request_id = self.next_request_id.fetch_add(1, Ordering::SeqCst);
         let progress = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         self.command_tx
             .send(StorybookAutomationCommand::RunSteps {
                 request_id,
+                debug,
                 request,
                 fresh_story,
                 response,
@@ -487,12 +711,12 @@ impl StorybookAutomation {
         self.operation_pending
             .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
             .map_err(|_| StorybookAutomationError::AutomationBusy)?;
-        Ok(AutomationOperationGuard {
+        Ok(Arc::new(AutomationLease {
             pending: self.operation_pending.clone(),
-        })
+        }))
     }
 
-    fn live_command_channel<T>(
+    pub(super) fn live_command_channel<T>(
         &self,
     ) -> Result<
         (
@@ -522,6 +746,14 @@ impl StorybookAutomation {
         receiver
     }
 
+    pub(crate) fn clear_selection(&self) {
+        let mut state = self.state.lock().expect("automation state poisoned");
+        if state.current_story_key.take().is_some() {
+            self.publish("selection", None, "");
+            state.revision = state.revision.saturating_add(1);
+        }
+    }
+
     pub(crate) fn confirm_current_story(
         &self,
         key: &str,
@@ -534,6 +766,7 @@ impl StorybookAutomation {
         })?;
 
         if state.current_story_key.as_deref() != Some(key) {
+            self.publish("selection", Some(key.to_owned()), "");
             state.current_story_key = Some(key.to_string());
             state.revision = state.revision.saturating_add(1);
         }

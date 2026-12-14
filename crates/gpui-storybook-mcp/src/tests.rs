@@ -1,5 +1,5 @@
 use super::*;
-use crate::{capture::storybook_capture_env, tools::*};
+use crate::tools::*;
 use component_shape_mcp::{
     McpSchema, McpServer, tool_call_structured_content, tool_structured_result,
 };

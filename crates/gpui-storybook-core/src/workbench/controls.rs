@@ -5,7 +5,7 @@ impl StoryWorkbench {
         &self,
         spec: &ControlSpec,
         target: Rc<dyn ControlTarget>,
-        _window: &mut Window,
+        table: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let value = target
@@ -101,12 +101,73 @@ impl StoryWorkbench {
                 .unwrap_or_else(|| div().child(Self::editor_value(&value)).into_any_element()),
         };
 
-        let target_for_reset = target;
-        let key_for_reset = key.clone();
+        let changed = value != spec.default;
+        let reset_key = key.clone();
+        let reset = Button::new(format!("reset-control-{key}"))
+            .accessibility_label(format!("Reset {}", spec.label))
+            .tooltip(format!("Reset {}", spec.label))
+            .icon(Icon::new(IconName::RotateCcw).size(px(14.)))
+            .small()
+            .ghost()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.last_error = target
+                    .reset(&reset_key, cx)
+                    .err()
+                    .map(|error| error.to_string().into());
+                cx.notify();
+            }));
+        let label = h_flex()
+            .min_w_0()
+            .gap_2()
+            .child(div().truncate().font_medium().child(spec.label.clone()))
+            .when(changed, |this| {
+                this.child(
+                    div()
+                        .rounded_full()
+                        .size(px(6.))
+                        .bg(crate::gallery::accent(cx)),
+                )
+            });
+        let description = div()
+            .text_xs()
+            .text_color(cx.theme().muted_foreground)
+            .child(spec.description.clone());
+        if table {
+            return h_flex()
+                .id(format!("workbench-control-row-{key}"))
+                .debug_selector(|| format!("workbench-control-row-{key}"))
+                .text_sm()
+                .min_h(px(46.))
+                .py_2()
+                .px_5()
+                .gap_4()
+                .border_b_1()
+                .border_color(cx.theme().border)
+                .child(div().w(gpui_kit::relative(0.19)).min_w_0().child(label))
+                .child(div().flex_1().min_w_0().child(description))
+                .child(
+                    div().w(gpui_kit::relative(0.16)).min_w_0().child(
+                        div()
+                            .truncate()
+                            .text_xs()
+                            .text_color(cx.theme().muted_foreground)
+                            .child(Self::editor_value(&spec.default)),
+                    ),
+                )
+                .child(div().w(gpui_kit::relative(0.26)).min_w_0().child(editor))
+                .child(
+                    h_flex()
+                        .w_8()
+                        .justify_end()
+                        .when(changed, |this| this.child(reset)),
+                )
+                .into_any_element();
+        }
         v_flex()
             .id(format!("workbench-control-row-{key}"))
             .debug_selector(|| format!("workbench-control-row-{key}"))
             .gap_2()
+            .text_sm()
             .py_3()
             .border_b_1()
             .border_color(cx.theme().border)
@@ -114,79 +175,182 @@ impl StoryWorkbench {
                 h_flex()
                     .justify_between()
                     .gap_2()
-                    .child(
-                        v_flex()
-                            .gap_0p5()
-                            .child(div().text_sm().child(spec.label.clone()))
-                            .when(!spec.description.is_empty(), |this| {
-                                this.child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child(spec.description.clone()),
-                                )
-                            }),
-                    )
-                    .child(
-                        Button::new(format!("reset-control-{key}"))
-                            .label("Reset")
-                            .xsmall()
-                            .ghost()
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let result = target_for_reset.reset(&key_for_reset, cx);
-                                this.last_error =
-                                    result.err().map(|error| error.to_string().into());
-                                cx.notify();
-                            })),
-                    ),
+                    .child(label)
+                    .when(changed, |this| this.child(reset)),
             )
+            .when(!spec.description.is_empty(), |this| this.child(description))
             .child(editor)
             .into_any_element()
     }
 
     pub(super) fn render_controls(
         &self,
-        window: &mut Window,
+        _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if self.active_story(cx).is_none() {
+        let Some(target) = self
+            .active_target(cx)
+            .filter(|target| !target.specs().is_empty())
+        else {
+            let active = self.active_story(cx);
+            let scenarios = active
+                .as_ref()
+                .is_some_and(|story| !story.read(cx).scenarios().is_empty());
             return v_flex()
-                .p_4()
-                .text_color(cx.theme().muted_foreground)
-                .child("Select a story")
-                .into_any_element();
-        }
-        let Some(target) = self.active_target(cx) else {
-            return v_flex()
-                .p_4()
-                .text_color(cx.theme().muted_foreground)
-                .child("No controls")
+                .p_6()
+                .items_center()
+                .justify_center()
+                .gap_2()
+                .child(
+                    Icon::new(IconName::SlidersHorizontal)
+                        .size_5()
+                        .text_color(cx.theme().muted_foreground),
+                )
+                .child(div().font_semibold().text_sm().child(if active.is_some() {
+                    "No controls for this story"
+                } else {
+                    "Select a story"
+                }))
+                .when(scenarios, |this| {
+                    this.child(
+                        Button::new("show-story-scenarios")
+                            .small()
+                            .outline()
+                            .icon(Icon::new(IconName::CirclePlay))
+                            .label("View scenarios")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.selected_tab = WorkbenchTab::Scenarios;
+                                cx.emit(PanelEvent::LayoutChanged);
+                                cx.notify();
+                            })),
+                    )
+                })
                 .into_any_element();
         };
-        let specs = target.specs().to_vec();
+        let specs = target.specs();
         let target_for_reset = target.clone();
+        let table = self.layout == WorkbenchLayout::Wide;
+        let mut categories = std::collections::BTreeSet::new();
+        for spec in specs {
+            categories.insert(spec.category.clone());
+            for (end, _) in spec.category.match_indices('/') {
+                categories.insert(spec.category[..end].into());
+            }
+        }
+        let story = self.active_story(cx).unwrap();
+        let owner = cx.entity();
+        let label = self.category.clone().unwrap_or_else(|| {
+            if table {
+                "Name".into()
+            } else {
+                "Properties".into()
+            }
+        });
+        let filter = if categories.len() > 1 {
+            Button::new("workbench-filter-controls")
+                .xsmall()
+                .ghost()
+                .label(label)
+                .tooltip("Filter controls by category")
+                .accessibility_label("Filter controls by category")
+                .dropdown_caret(true)
+                .dropdown_menu(move |menu, _, cx| {
+                    std::iter::once(None)
+                        .chain(categories.iter().cloned().map(Some))
+                        .fold(menu, |menu, category| {
+                            let owner = owner.clone();
+                            let label = match category.as_deref() {
+                                None => "All controls",
+                                Some("") => "Other",
+                                Some(label) => label,
+                            };
+                            menu.item(
+                                gpui_kit::component::menu::PopupMenuItem::new(
+                                    label.replace('/', " › "),
+                                )
+                                .checked(owner.read(cx).category == category)
+                                .on_click(move |_, _, cx| {
+                                    owner.update(cx, |this, cx| {
+                                        this.category = category.clone();
+                                        cx.notify();
+                                    })
+                                }),
+                            )
+                        })
+                })
+                .into_any_element()
+        } else {
+            div().child(label).into_any_element()
+        };
+        let reset = Button::new("reset-all-controls")
+            .tooltip("Reset all controls")
+            .accessibility_label("Reset all controls")
+            .icon(Icon::new(IconName::RotateCcw).size(px(14.)))
+            .when(!table, |button| button.label("Reset all"))
+            .small()
+            .ghost()
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.last_error = target_for_reset
+                    .reset_all(cx)
+                    .err()
+                    .map(|error| error.to_string().into());
+                cx.notify();
+            }));
 
         v_flex()
             .id("workbench-controls")
-            .p_4()
-            .gap_1()
+            .when(!table, |this| this.px_4())
             .child(
-                h_flex().justify_end().child(
-                    Button::new("reset-all-controls")
-                        .label("Reset all")
-                        .xsmall()
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            let result = target_for_reset.reset_all(cx);
-                            this.last_error = result.err().map(|error| error.to_string().into());
-                            cx.notify();
-                        })),
-                ),
+                h_flex()
+                    .h_9()
+                    .gap_4()
+                    .text_xs()
+                    .font_semibold()
+                    .text_color(cx.theme().muted_foreground)
+                    .child(
+                        div()
+                            .map(|this| {
+                                if table {
+                                    this.w(gpui_kit::relative(0.19))
+                                } else {
+                                    this.flex_1()
+                                }
+                            })
+                            .child(filter),
+                    )
+                    .when(table, |this| {
+                        this.px_5()
+                            .bg(cx.theme().muted.opacity(0.65))
+                            .border_b_1()
+                            .border_color(cx.theme().border)
+                            .child(div().flex_1().child("Description"))
+                            .child(div().w(gpui_kit::relative(0.16)).child("Default"))
+                            .child(div().w(gpui_kit::relative(0.26)).child("Control"))
+                    })
+                    .child(
+                        h_flex()
+                            .when(table, |this| this.w_8())
+                            .justify_end()
+                            .child(reset),
+                    ),
             )
-            .children(
-                specs
-                    .iter()
-                    .map(|spec| self.render_control(spec, target.clone(), window, cx)),
-            )
+            .children(specs.iter().filter_map(|spec| {
+                if let Some(category) = &self.category
+                    && spec.category != *category
+                    && !spec
+                        .category
+                        .strip_prefix(category)
+                        .is_some_and(|s| s.starts_with('/'))
+                {
+                    return None;
+                }
+                if let Some((other, required)) = story.read(cx).visibility.get(&spec.key)
+                    && target.value(other, cx).as_ref().ok() != Some(required)
+                {
+                    return None;
+                }
+                Some(self.render_control(spec, target.clone(), table, cx))
+            }))
             .into_any_element()
     }
 }

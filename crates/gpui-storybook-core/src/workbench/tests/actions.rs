@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::test::TestWindowExt as _;
 
 #[test]
 fn action_debugger_formats_multi_stroke_bindings() {
@@ -197,10 +198,7 @@ fn action_reset_toolbar_stays_visible_and_recreates_the_story(cx: &mut TestAppCo
         "action rows should move beneath the fixed toolbar: before={dispatch:?}, after={dispatch_after:?}"
     );
 
-    let reset = visual_cx
-        .debug_bounds("workbench-actions-reset")
-        .expect("Actions toolbar Reset button should remain visible");
-    visual_cx.simulate_click(reset.center(), gpui_kit::Modifiers::none());
+    visual_cx.update(|window, cx| window.click("reset-action-story", cx));
     visual_cx.run_until_parked();
     visual_cx.update(|window, cx| {
         _ = window.draw(cx);

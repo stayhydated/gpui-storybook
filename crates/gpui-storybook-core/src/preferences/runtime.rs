@@ -57,6 +57,7 @@ impl PreferenceEdit {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct PreferenceEdits {
+    workspace: Option<gpui_storybook_preferences::WorkspacePreferences>,
     color_scheme: Option<PreferredColorScheme>,
     light_theme: Option<Option<ThemeId>>,
     dark_theme: Option<Option<ThemeId>>,
@@ -67,6 +68,7 @@ struct PreferenceEdits {
 impl PreferenceEdits {
     fn is_empty(&self) -> bool {
         self.color_scheme.is_none()
+            && self.workspace.is_none()
             && self.light_theme.is_none()
             && self.dark_theme.is_none()
             && self.language.is_none()
@@ -86,6 +88,9 @@ impl PreferenceEdits {
     }
 
     fn apply_to(&self, preferences: &mut StorybookPreferences) {
+        if let Some(workspace) = &self.workspace {
+            preferences.workspace.as_mut().clone_from(workspace);
+        }
         if let Some(value) = self.color_scheme {
             preferences.color_scheme = value;
         }
@@ -104,6 +109,9 @@ impl PreferenceEdits {
     }
 
     fn coalesce(&mut self, newer: Self) {
+        if newer.workspace.is_some() {
+            self.workspace = newer.workspace;
+        }
         if newer.color_scheme.is_some() {
             self.color_scheme = newer.color_scheme;
         }
@@ -547,6 +555,16 @@ where
             self.detected_locales = self.locale_detector.detect();
         }
         self.optimistic_change(PreferenceEdit::Language(value), cx);
+    }
+
+    fn save_workspace(
+        &mut self,
+        value: gpui_storybook_preferences::WorkspacePreferences,
+        cx: &mut App,
+    ) {
+        self.state.saved.workspace.as_mut().clone_from(&value);
+        self.pending_edits.workspace = Some(value);
+        self.queue_save(cx);
     }
 
     fn select_scrollbar(&mut self, value: PreferredScrollbar, cx: &mut App) {

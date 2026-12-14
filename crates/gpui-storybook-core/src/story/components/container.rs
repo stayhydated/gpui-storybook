@@ -70,9 +70,9 @@ pub trait Story: Focusable + Render + StoryControls + Sized {
 
     /// Returns reusable, story-owned interaction scenarios.
     ///
-    /// Each invocation is copied into the runtime story container and can be
-    /// listed or run by the Storybook UI and automation integrations. The
-    /// default implementation keeps existing stories scenario-free.
+    /// Registration evaluates these declarations before constructing the view
+    /// so a recording can open at the declared viewport. Keep them independent
+    /// of window state and application initialization.
     fn scenarios() -> Vec<StoryScenario> {
         Vec::new()
     }
@@ -117,6 +117,8 @@ impl StoryContainer {
             tab_group: None,
             story: None,
             control_target: None,
+            fixtures: Vec::new(),
+            visibility: Default::default(),
             presentation: StoryPresentation::default(),
             responsive_size: None,
             canvas_bounds: None,
@@ -138,6 +140,11 @@ impl StoryContainer {
             title_fn: None,
             description_fn: None,
             scenarios: Vec::new(),
+            tags: Vec::new(),
+            dependencies: Vec::new(),
+            example_code: None,
+            events: Default::default(),
+            focus_trace: None,
             recreate: None,
             recreation_generation: 0,
             workbench_focus_subscription: None,
@@ -166,18 +173,27 @@ impl StoryContainer {
     }
 
     pub fn panel<S: Story>(window: &mut Window, cx: &mut App) -> Entity<Self> {
+        Self::panel_with_scenarios::<S>(window, cx, S::scenarios())
+    }
+
+    pub(crate) fn panel_with_scenarios<S: Story>(
+        window: &mut Window,
+        cx: &mut App,
+        scenarios: Vec<StoryScenario>,
+    ) -> Entity<Self> {
         let name = S::title(cx);
         let description = S::description(cx);
+        let fixtures = crate::storybook_window_ui::fixtures(S::klass(), window, cx);
         let (story, control_target, focus_handle, action_scope_focus_handle) =
             recreate_story::<S>(window, cx);
         let story_klass = S::klass();
-        let scenarios = S::scenarios();
 
         cx.new(|cx| {
             let mut story = Self::new(window, cx)
                 .story(story, story_klass)
                 .on_active(S::on_active_any);
             story.control_target = control_target;
+            story.fixtures = fixtures;
             story.focus_handle = focus_handle;
             story.action_scope_focus_handle = action_scope_focus_handle;
             story.closable = S::closable();
@@ -263,6 +279,26 @@ impl StoryContainer {
         self.control_target.clone()
     }
 
+    /// Show `key` in Controls only while `other` equals `value`. This is
+    /// presentation metadata: hidden controls keep their values and MCP keys.
+    pub fn show_control_when(
+        &mut self,
+        key: impl Into<String>,
+        other: impl Into<String>,
+        value: crate::controls::ControlValue,
+    ) {
+        self.visibility.insert(key.into(), (other.into(), value));
+    }
+
+    pub(crate) fn source_preview(&self) -> Option<SharedString> {
+        self.example_code.clone().or_else(|| {
+            let key = self.story_key()?;
+            let entry = inventory::iter::<crate::registry::StoryEntry>()
+                .find(|entry| entry.key() == key)?;
+            entry.source_preview().map(Into::into)
+        })
+    }
+
     /// Returns the explicit story-root focus handle used by the Actions
     /// workbench, when the story exposes one.
     pub fn action_scope_focus_handle(&self) -> Option<gpui_kit::FocusHandle> {
@@ -274,8 +310,57 @@ impl StoryContainer {
         &self.scenarios
     }
 
+    /// Associate additional sidebar tags with this registration before opening the gallery.
+    pub fn set_tags(&mut self, tags: impl IntoIterator<Item = impl Into<String>>) {
+        self.tags = tags.into_iter().map(Into::into).collect();
+    }
+
+    /// Workspace-relative implementation files used by affected-story queries.
+    pub fn set_dependencies(&mut self, paths: impl IntoIterator<Item = impl Into<String>>) {
+        self.dependencies = paths.into_iter().map(Into::into).collect();
+    }
+
+    /// Code to show and copy in Docs. The gallery never reads arbitrary source files.
+    pub fn set_example_code(&mut self, code: impl Into<SharedString>) {
+        self.example_code = Some(code.into());
+    }
+
+    pub(crate) fn rustdoc(&self) -> &'static str {
+        let Some(key) = self.story_key() else {
+            return "";
+        };
+        inventory::iter::<crate::registry::StoryEntry>()
+            .find(|entry| entry.key() == key)
+            .map(|entry| entry.autodoc().docs())
+            .unwrap_or_default()
+    }
+
+    pub(crate) fn gallery_tags(&self) -> Vec<String> {
+        let mut tags = self.tags.clone();
+        if !self.scenarios.is_empty() {
+            tags.push("scenarios".into());
+        }
+        if self
+            .control_target
+            .as_ref()
+            .is_some_and(|t| !t.specs().is_empty())
+        {
+            tags.push("controls".into());
+        }
+        if self.variant_group.is_some() || !self.variants.is_empty() {
+            tags.push("variants".into());
+        }
+        tags.sort();
+        tags.dedup();
+        tags
+    }
+
     pub(crate) const fn recreation_generation(&self) -> u64 {
         self.recreation_generation
+    }
+
+    pub(crate) fn can_remount(&self) -> bool {
+        self.recreate.is_some()
     }
 
     /// Makes this story the workbench's active story when it, or a descendant,
@@ -294,7 +379,11 @@ impl StoryContainer {
             }));
     }
 
-    fn activate_workbench(&mut self, window: &mut Window, cx: &mut gpui_kit::Context<Self>) {
+    pub(super) fn activate_workbench(
+        &mut self,
+        window: &mut Window,
+        cx: &mut gpui_kit::Context<Self>,
+    ) {
         let Some(state) = self
             .workbench_state
             .as_ref()
@@ -307,7 +396,11 @@ impl StoryContainer {
         // presentation back to the story, which cannot re-enter the active
         // `update` that is running the focus listener.
         window.defer(cx, move |_window, cx| {
-            state.update(cx, |state, cx| state.set_active_story(Some(story), cx));
+            // A focus notification for the already selected story must not
+            // reapply preview sizing over a pending capture or interaction.
+            if state.read(cx).active_story().as_ref() != Some(&story) {
+                state.update(cx, |state, cx| state.set_active_story(Some(story), cx));
+            }
         });
     }
 
@@ -342,12 +435,20 @@ impl StoryContainer {
             on_active(story, false, window, cx);
         }
 
+        self.fixtures.clear();
+        self.fixtures = crate::storybook_window_ui::fixtures(
+            self.story_klass.as_deref().unwrap_or_default(),
+            window,
+            cx,
+        );
         let (story, control_target, focus_handle, action_scope_focus_handle) = recreate(window, cx);
         self.story = Some(story.clone());
         self.control_target = control_target;
         self.focus_handle = focus_handle;
         self.action_scope_focus_handle = action_scope_focus_handle;
         self.story_scroll_handle = ScrollHandle::new();
+        self.events.clear();
+        self.focus_trace = None;
         self.canvas_resize_drag = None;
         self.track_workbench_focus(window, cx);
         self.recreation_generation = self

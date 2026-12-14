@@ -692,9 +692,9 @@ dependencies = [
 
 [[package]]
 name = "attribute-dsl"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0f16e543fba9f00007b0904c54789e971688b5879c9ee83e473b8d786c0ad0dc"
+checksum = "ec3899bceb03873afb9ed973c460890269cbe56f0ebf242afd667d16648eb74d"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1429,9 +1429,9 @@ dependencies = [
 
 [[package]]
 name = "component-shape"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53506a93e0534b7a320baeb6efdeef86599f76b0c1c0e8f749e603715c82caf8"
+checksum = "2b54cd083715e842a8e256a0d74f6c5995ebf20b6f0d70ffc80f4d39d0c858d3"
 dependencies = [
  "derive_more",
  "heck 0.5.0",
@@ -1442,9 +1442,9 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "809f3ed22f7b851b4d6e4078a278585c1941225f33de07b748267af0d74c6268"
+checksum = "2b2b957120df31965ad9f4a01a95b387a8f1cd13471ce73722e8f11e07991a50"
 dependencies = [
  "component-shape",
  "component-shape-mcp-macros",
@@ -1460,9 +1460,9 @@ dependencies = [
 
 [[package]]
 name = "component-shape-mcp-macros"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eda161172e2067e1b105c3fa8d17353f68776b45ea329c1ee91ab0e3904dad86"
+checksum = "1f52f94e782bdcf1241a2843c10a8ec2dc6c2cd9f75b8dd5ff429cfc25f7f3bb"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -3412,24 +3412,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "fraction"
-version = "0.17.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e246562084dde8ebbcc943b261c406ce4f68e5032ec28029a251a47d6a295500"
-dependencies = [
- "num",
- "num-bigint",
-]
-
-[[package]]
 name = "frame-capture"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3db441522526bcf9f070fffbeae0a04c7c894d9fc701befd79096ac5d9b4cca5"
+checksum = "2491e2e032c49dab81b4e27d11ad9437a69a25bb205a12ebc4d1e81922547ed3"
 dependencies = [
  "bon",
  "derive_more",
- "frame-capture-macros",
  "frame-capture-toml",
  "koruma",
  "serde",
@@ -3438,29 +3427,35 @@ dependencies = [
 ]
 
 [[package]]
-name = "frame-capture-macros"
-version = "0.3.0"
+name = "frame-capture-routes"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20175b54e2ebc5165b015e8befb3859bf899d22ff98a0269085e50168b56afa9"
+checksum = "e19f37b8264cffe5e756f66020a4680bdf9283ac2a612a9e016c458fdb8a43ab"
 dependencies = [
- "darling 0.24.1",
- "frame-capture-toml",
- "fs-err",
- "heck 0.5.0",
- "proc-macro2",
- "quote",
- "syn 3.0.10",
+ "frame-capture",
+ "inventory",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "frame-capture-toml"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d9fdc28c4e92a973a03f4f63ed334d1c83c6750f423b7ab74074b42758a724c"
+checksum = "9d354f59f18fbbcd8dd439e4dffb75b3e98526574e2d612417b0447b99301e20"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
+]
+
+[[package]]
+name = "frame-capture-video"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "53522c3bc5cb9caa2a555b1d31301726f087e4bcd5ffeab47479349eb6cecf38"
+dependencies = [
+ "frame-capture",
+ "tempfile",
 ]
 
 [[package]]
@@ -4406,6 +4401,7 @@ version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b2797e88b77e930850d93578ae78d0d650e77a0a586bb05e0b8a275aeb9ab31"
 dependencies = [
+ "anyhow",
  "gpui",
  "gpui-base",
  "gpui-component",
@@ -4416,6 +4412,11 @@ dependencies = [
  "gpui-pre-macros",
  "gpui_platform",
  "gpui_platform_web",
+ "image",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "serde_json",
+ "smol",
 ]
 
 [[package]]
@@ -4460,7 +4461,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "es-fluent",
  "gpui-es-fluent",
@@ -4469,6 +4470,7 @@ dependencies = [
  "gpui-storybook-macros",
  "gpui-storybook-mcp",
  "gpui-storybook-preferences",
+ "gpui-storybook-test",
  "gpui-storybook-toml",
  "inventory",
  "libc",
@@ -4481,7 +4483,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-automation"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "proptest",
  "schemars",
@@ -4492,7 +4494,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-automation-gpui"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "bon",
  "gpui",
@@ -4507,8 +4509,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpui-storybook-cli"
+version = "0.12.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "clap",
+ "serde_json",
+]
+
+[[package]]
 name = "gpui-storybook-core"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -4517,6 +4529,8 @@ dependencies = [
  "es-fluent-build",
  "es-fluent-manager-core",
  "es-fluent-manager-embedded",
+ "frame-capture",
+ "frame-capture-routes",
  "gpui",
  "gpui-es-fluent",
  "gpui-kit",
@@ -4541,11 +4555,12 @@ dependencies = [
  "tracing",
  "unic-langid",
  "url",
+ "web-time",
 ]
 
 [[package]]
 name = "gpui-storybook-example-component"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "es-fluent",
  "es-fluent-build",
@@ -4561,7 +4576,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-example-story"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "console_error_panic_hook",
  "es-fluent",
@@ -4587,14 +4602,14 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-launch"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "gpui-storybook-macros"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "darling 0.24.1",
  "heck 0.5.0",
@@ -4607,12 +4622,13 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-mcp"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "component-shape-mcp",
  "frame-capture",
  "gpui-storybook-automation",
  "gpui-storybook-core",
+ "image",
  "rmcp",
  "schemars",
  "serde",
@@ -4623,7 +4639,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-preferences"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "fluent-langneg 0.14.2",
  "gpui-kit",
@@ -4641,9 +4657,10 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-test"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
+ "frame-capture-video",
  "gpui",
  "gpui-kit",
  "gpui-storybook-core",
@@ -4663,7 +4680,7 @@ dependencies = [
 
 [[package]]
 name = "gpui-storybook-toml"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "serde",
  "toml 1.2.3+spec-1.1.0",
@@ -6063,21 +6080,22 @@ dependencies = [
 
 [[package]]
 name = "jsonschema"
-version = "0.63.2"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0802aebc749a4ef12e76aee083622b100249be0dc6d2103d84bbb2f7936a1ae"
+checksum = "d9bcaf4377b58ea1100d926fb8eb86426bd6ec2e2dba8fe6fd2ffcbebdbf4049"
 dependencies = [
  "ahash",
  "bytecount",
  "data-encoding",
  "email_address",
  "fancy-regex",
- "fraction",
  "getrandom 0.3.4",
  "itoa",
+ "jsonschema-graph",
  "jsonschema-regex",
  "jsonschema-value",
- "num-cmp",
+ "num-bigint",
+ "num-integer",
  "num-traits",
  "percent-encoding",
  "referencing",
@@ -6090,26 +6108,36 @@ dependencies = [
 ]
 
 [[package]]
-name = "jsonschema-regex"
-version = "0.63.2"
+name = "jsonschema-graph"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ba1527289dfcb1400df61b5c591218e8e30031376671f611faecb5b9a1ff4987"
+checksum = "1b933a381d46fa64864c0f9ed8655bb9d57def0cd41345002e03364fca17f731"
+dependencies = [
+ "ahash",
+ "jsonschema-value",
+ "referencing",
+ "serde_json",
+]
+
+[[package]]
+name = "jsonschema-regex"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "723d58cb08051f479662f756ae2ed535afd0314bcc0381631f5a863c7d4268ed"
 dependencies = [
  "regex-syntax",
 ]
 
 [[package]]
 name = "jsonschema-value"
-version = "0.63.2"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a95285ab129d630f01cf2f1345c28662116340fac1a35eb0795e5dbbf0ef990d"
+checksum = "3bf0874ee12e88106e6ff7e09563af209e45a16deca387eac7cd54e30345cbe5"
 dependencies = [
  "ahash",
  "bytecount",
- "fraction",
  "getrandom 0.3.4",
  "memchr",
- "num-cmp",
  "num-traits",
  "serde_json",
  "zmij",
@@ -6158,9 +6186,9 @@ checksum = "a4933f3f57a8e9d9da04db23fb153356ecaf00cbd14aee46279c33dc80925c37"
 
 [[package]]
 name = "koruma"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1bb3c605d45a960b8c12cc4be22e3ca21b51be0149fdf0229201590a862529df"
+checksum = "7017fc26c0c1cad1af19c5aaa8aaf21a99a38b2e901c97cd381085763f2e3ccb"
 dependencies = [
  "koruma-core",
  "koruma-derive",
@@ -6168,15 +6196,15 @@ dependencies = [
 
 [[package]]
 name = "koruma-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a7ef575b9cc36503c96ef250079b2f1d06d99842d15e36f46014ba0c56a8f5d"
+checksum = "f25f3cef60fad03370ab994b75d6eff92c73e611ab8144581f11a789f3a615e3"
 
 [[package]]
 name = "koruma-derive"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85a31719f1cfb99e98020d9d26b2b2b09de892a457fd65856ef644eb126dfcec"
+checksum = "35ae97c73cfa9b1a50667d62353e9034ee2d4889e15e08069d52e5e9c69d34d3"
 dependencies = [
  "heck 0.5.0",
  "koruma-derive-core",
@@ -6188,9 +6216,9 @@ dependencies = [
 
 [[package]]
 name = "koruma-derive-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b3e3c6e7b53bc6215274bcd0ab04f0a6ed6113fc12462c1e6d38deec621275e"
+checksum = "b121ac7ded2c00b6cd7d075f6eca11b9f1d5e661324a721debbffd25bd80ae80"
 dependencies = [
  "attribute-dsl",
  "heck 0.5.0",
@@ -7103,12 +7131,6 @@ dependencies = [
  "smallvec",
  "zeroize",
 ]
-
-[[package]]
-name = "num-cmp"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63335b2e2c34fae2fb0aa2cecfd9f0832a1e24b3b32ecec612c3426d46dc8aaa"
 
 [[package]]
 name = "num-complex"
@@ -8800,9 +8822,9 @@ dependencies = [
 
 [[package]]
 name = "referencing"
-version = "0.63.2"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "858eb92e3a3c1d120695a04d5c6e8861915ee4394b8f77c90adbf686d6ddbf6e"
+checksum = "78ac21c72f1472ef75c8e9dda4102edc47b74103543e22244bacd186f1e117a2"
 dependencies = [
  "ahash",
  "fluent-uri 0.4.1",
@@ -11203,7 +11225,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "dioxus",
  "stayhydated-dioxus",
@@ -12339,7 +12361,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.10.0"
+version = "0.12.0"
 dependencies = [
  "anyhow",
  "clap",

@@ -119,6 +119,7 @@ fn non_default_preferences() -> StorybookPreferences {
         dark_theme: Some(ThemeId::new("Solarized Dark").expect("valid dark theme")),
         language: PreferredLanguage::Explicit(LanguageTag::new("en").expect("valid English tag")),
         scrollbar: PreferredScrollbar::Hover,
+        workspace: Default::default(),
     }
 }
 

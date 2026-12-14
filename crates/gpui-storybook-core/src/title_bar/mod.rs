@@ -2,11 +2,7 @@ mod font_size_selector;
 
 use crate::app_menus;
 use font_size_selector::FontSizeSelector;
-use gpui_kit::component::{
-    IconName, Side, Sizable as _, TitleBar,
-    button::{Button, ButtonVariants as _},
-    menu::AppMenuBar,
-};
+use gpui_kit::component::{TitleBar, menu::AppMenuBar};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Render, SharedString, Styled as _, Window, div,
@@ -14,17 +10,6 @@ use gpui_kit::{
 use std::rc::Rc;
 
 use crate::storybook_window_ui::StorybookWindowUi;
-
-pub(crate) fn sidebar_toggle_button(id: &'static str, side: Side, collapsed: bool) -> Button {
-    let icon = match (side, collapsed) {
-        (Side::Left, true) => IconName::PanelLeftOpen,
-        (Side::Left, false) => IconName::PanelLeftClose,
-        (_, true) => IconName::PanelRightOpen,
-        (_, false) => IconName::PanelRightClose,
-    };
-
-    Button::new(id).small().ghost().icon(icon)
-}
 
 pub struct AppTitleBar {
     app_menu_bar: Entity<AppMenuBar>,

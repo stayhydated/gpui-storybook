@@ -4,14 +4,14 @@ pub(super) struct StorybookInitialized;
 
 impl ::gpui_kit::Global for StorybookInitialized {}
 
-#[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+#[cfg(feature = "mcp")]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum AutomationPreferenceProfile {
     Capture,
     Stdio,
 }
 
-#[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+#[cfg(feature = "mcp")]
 pub(super) fn apply_automation_preference_profile<L>(
     profile: AutomationPreferenceProfile,
     persistence: &mut PersistenceMode,
@@ -79,8 +79,14 @@ where
         apply_toml_preference_overrides(&mut options.overrides, runtime_config)?;
     }
 
-    #[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+    #[cfg(feature = "mcp")]
     {
+        #[cfg(all(feature = "driver", debug_assertions))]
+        if gpui_storybook_mcp::stdio_requested()
+            && std::env::var("GPUI_KIT_DRIVER").as_deref() == Ok("stdin")
+        {
+            return Err(StorybookInitError::ConflictingStdio);
+        }
         let profile = if gpui_storybook_mcp::capture_requested() {
             Some(AutomationPreferenceProfile::Capture)
         } else if gpui_storybook_mcp::stdio_requested() {
@@ -202,7 +208,7 @@ where
             })
         }),
         localize_consumer_language: std::rc::Rc::new(|language, cx| {
-            gpui_es_fluent::try_localize_message(cx, &language)
+            try_localize_message(cx, &language)
         }),
     };
     let readiness = gpui_storybook_core::preferences::initialize(runtime, cx).map_err(|error| {
@@ -216,7 +222,7 @@ where
 
     Ok(cx.spawn(async move |_cx| {
         let ready = readiness.await;
-        #[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+        #[cfg(feature = "mcp")]
         {
             _cx.update(start_mcp_automation);
         }

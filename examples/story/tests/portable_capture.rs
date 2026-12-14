@@ -1,18 +1,15 @@
 //! End-to-end headless capture smoke test for the portable runner.
 //!
-//! The runner renders through `gpui_platform::current_headless_renderer`, which
-//! needs no display server or compositor: Linux uses the Wgpu platform renderer
-//! (hardware or Mesa software adapter) and macOS uses the Metal headless
-//! renderer. Windows has no headless renderer in the pinned GPUI 0.3.0 stack,
-//! so this test only runs on the supported capture platforms.
+//! Linux and Windows use WGPU, macOS uses Metal. No display server is required.
 
-#![cfg(any(target_os = "linux", target_os = "macos"))]
+#![cfg(any(target_os = "linux", target_os = "macos", windows))]
 
 use std::{path::PathBuf, rc::Rc, sync::Arc};
 
 use gpui_storybook_test::{
-    BaselineError, BaselinePolicy, BaselineStatus, BaselineStore, BaselineTolerance,
-    CaptureRequest, HeadlessStoryRunner, RouteCase, RunnerConfig, StorybookTestError, ViewportCase,
+    BaselineError, BaselinePolicy, BaselineStatus, BaselineStore, BaselineTolerance, CaptureMatrix,
+    CaptureRequest, CaseStatus, HeadlessStoryRunner, PresentationCase, RouteCase, RunnerConfig,
+    StorybookTestError, ThemeCase, ViewportCase,
 };
 
 // Keep the story-bearing library linked so inventory discovery sees its
@@ -150,6 +147,75 @@ fn update_without_a_store_does_not_write_output() {
         Err(StorybookTestError::BaselineStoreRequired)
     ));
     assert!(!output.exists());
+}
+
+#[test]
+fn missing_store_is_reported_per_case_by_run_matrix() {
+    let runner = HeadlessStoryRunner::default();
+    let matrix = CaptureMatrix::new()
+        .story(STORY_KEY)
+        .viewport(ViewportCase::mobile())
+        .viewport(ViewportCase::desktop())
+        .presentation(PresentationCase::light())
+        .presentation(PresentationCase::dark());
+
+    let check = BaselinePolicy::check(BaselineTolerance::exact());
+    for policy in [check, BaselinePolicy::Update] {
+        let report = runner.run_matrix(&matrix, None, policy).unwrap();
+        assert!(!report.passed);
+        assert_eq!(report.len(), 4);
+        for case in report.cases {
+            assert_eq!(case.status, CaseStatus::Failed);
+            assert_eq!(case.error.unwrap().kind, "baseline_store_required");
+            assert!(case.capture.is_none());
+        }
+    }
+}
+
+#[test]
+fn baseline_run_checks_a_matrix_and_an_individual_case() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = BaselineStore::new(directory.path());
+    let runner = HeadlessStoryRunner::new(
+        RunnerConfig::default().asset_source(Arc::new(gpui_storybook::Assets)),
+    );
+    let matrix = CaptureMatrix::new()
+        .story(STORY_KEY)
+        .theme(ThemeCase::named("brand"))
+        .theme(ThemeCase::current());
+
+    // The first theme requires a configurator. The next case must still render.
+    let updated = runner.update_baselines(&store).run_matrix(&matrix).unwrap();
+    assert!(!updated.passed);
+    let [failed, accepted] = updated.cases.as_slice() else {
+        panic!("expected two cases");
+    };
+    assert_eq!(failed.status, CaseStatus::Failed);
+    assert_eq!(
+        failed.error.as_ref().unwrap().kind,
+        "case_configuration_required"
+    );
+    assert!(!store.path_for(&failed.id).exists());
+    assert_eq!(accepted.status, CaseStatus::BaselineUpdated);
+    let path = store.path_for(&accepted.id);
+    let png = std::fs::read(&path).unwrap();
+
+    let checks = runner.check_baselines(&store, BaselineTolerance::exact());
+    let checked = checks.run_matrix(&matrix).unwrap();
+    assert!(!checked.passed);
+    assert_eq!(checked.cases[0].error, failed.error);
+    assert_eq!(checked.cases[1].status, CaseStatus::Passed);
+    let capture = checked.cases[1].capture.as_ref().unwrap();
+    assert_eq!(
+        capture.baseline.as_ref().unwrap().status,
+        BaselineStatus::Match
+    );
+
+    let mut request = accepted.request.clone();
+    request.viewport = ViewportCase::mobile();
+    let capture = checks.capture(request).unwrap();
+    assert_eq!(capture.baseline.unwrap().status, BaselineStatus::Mismatch);
+    assert!(std::fs::read(path).unwrap() == png);
 }
 
 #[test]
