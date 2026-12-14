@@ -442,12 +442,21 @@ struct WindowProbe {
 
 impl gpui::Render for WindowProbe {
     fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-        use gpui::{ParentElement as _, Styled as _};
+        use gpui::{ParentElement as _, StatefulInteractiveElement as _, Styled as _};
         let content = div()
             .size_full()
             .child(div().id("value").storybook_value(self.value));
         let content = if self.target_visible {
-            content.child(div().id("increment").storybook_target())
+            use gpui_kit::TestSupportExt as _;
+            content.child(
+                div()
+                    .id("increment")
+                    .test_support()
+                    .role(gpui::Role::Button)
+                    .aria_label("Increment counter")
+                    .size_full()
+                    .storybook_target(),
+            )
         } else {
             content
         };
@@ -455,16 +464,10 @@ impl gpui::Render for WindowProbe {
     }
 }
 
-fn open_probe(app: &gpui::TestAppContext, value: usize) -> gpui::WindowHandle<WindowProbe> {
-    app.update(|cx| {
-        cx.open_window(Default::default(), |_, cx| {
-            use gpui::AppContext as _;
-            cx.new(|_| WindowProbe {
-                value,
-                target_visible: true,
-            })
-        })
-        .unwrap()
+fn open_probe(app: &mut gpui::TestAppContext, value: usize) -> gpui::WindowHandle<WindowProbe> {
+    app.add_window(|_, _| WindowProbe {
+        value,
+        target_visible: true,
     })
 }
 
@@ -478,11 +481,11 @@ fn draw_probe(app: &gpui::TestAppContext, window: gpui::WindowHandle<WindowProbe
 
 #[test]
 fn rendered_windows_and_app_contexts_keep_same_route_keys_independent() {
-    let first_app = gpui::TestAppContext::single();
-    let first = open_probe(&first_app, 11);
-    let second = open_probe(&first_app, 22);
-    let second_app = gpui::TestAppContext::single();
-    let third = open_probe(&second_app, 33);
+    let mut first_app = gpui::TestAppContext::single();
+    let first = open_probe(&mut first_app, 11);
+    let second = open_probe(&mut first_app, 22);
+    let mut second_app = gpui::TestAppContext::single();
+    let third = open_probe(&mut second_app, 33);
     draw_probe(&first_app, first);
     draw_probe(&first_app, second);
     draw_probe(&second_app, third);
@@ -501,6 +504,18 @@ fn rendered_windows_and_app_contexts_keep_same_route_keys_independent() {
             })
             .unwrap();
         assert_eq!(values[0].value, serde_json::json!(expected));
+        #[cfg(feature = "driver")]
+        app.update(|cx| {
+            window
+                .update(cx, |_, window, cx| {
+                    let targets = interaction_targets("shared-route", window, cx).unwrap();
+                    assert_eq!(targets.len(), 1);
+                    let observed = targets[0].observed.as_ref().unwrap();
+                    assert!(observed.visible);
+                    assert_eq!(observed.label.as_deref(), Some("Increment counter"));
+                })
+                .unwrap();
+        });
     }
 
     first_app.update(|cx| {

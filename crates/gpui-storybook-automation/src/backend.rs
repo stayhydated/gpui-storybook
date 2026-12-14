@@ -34,16 +34,22 @@ pub enum AutomationCapability {
     TextInsertion,
     Actions,
     Pointer,
+    PointerDrag,
     Scroll,
     FrameWaits,
     SemanticTargets,
     FreshScenarios,
+    ScenarioRecording,
     StoryCapture,
     CaptureControls,
     InteractionCapture,
     StorySizing,
     Presentation,
     DesktopLaunch,
+    Documentation,
+    StoryInspection,
+    ScenarioSuite,
+    Workshop,
 }
 
 /// Immutable capabilities negotiated before building a client's tool catalog.
@@ -122,6 +128,10 @@ impl AutomationCapabilities {
                 StoryInteractionStep::Keystrokes { .. } => AutomationCapability::Keystrokes,
                 StoryInteractionStep::Text { .. } => AutomationCapability::TextInsertion,
                 StoryInteractionStep::DispatchAction { .. } => AutomationCapability::Actions,
+                StoryInteractionStep::PointerDrag { .. } => {
+                    self.require(AutomationCapability::Pointer)?;
+                    AutomationCapability::PointerDrag
+                },
                 StoryInteractionStep::PointerMove { .. }
                 | StoryInteractionStep::PointerClick { .. } => AutomationCapability::Pointer,
                 StoryInteractionStep::ClickTarget { .. } => {
@@ -168,6 +178,44 @@ impl AutomationCapabilities {
 /// or an unknown outcome; clients must never retry automatically. Scenarios
 /// construct fresh fixtures; ad-hoc navigation and interactions preserve state.
 pub trait AutomationBackend: Send + Sync + 'static {
+    fn workshop(&self, _request: WorkshopRequest) -> BackendFuture<'_, WorkshopSnapshot> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::Workshop,
+            })
+        })
+    }
+    fn updates(&self, _after: u64, _timeout_ms: u32) -> BackendFuture<'_, WorkshopUpdates> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::Workshop,
+            })
+        })
+    }
+    /// Enabled registrations, without navigation or story recreation.
+    fn documentation(&self) -> BackendFuture<'_, Vec<StoryDocumentation>> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::Documentation,
+            })
+        })
+    }
+    /// Inspect the current canvas after a fresh draw.
+    fn inspect_story(&self) -> BackendFuture<'_, StoryInspection> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::StoryInspection,
+            })
+        })
+    }
+    /// Run all declared scenarios in catalog order or restrict to explicit roots.
+    fn run_suite(&self, _keys: Option<Vec<String>>) -> BackendFuture<'_, StorySuiteReport> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::ScenarioSuite,
+            })
+        })
+    }
     fn capabilities(&self) -> AutomationCapabilities;
     fn wait_until_ready(&self) -> BackendFuture<'_, ()>;
     fn stories(&self) -> BackendFuture<'_, Vec<StorySnapshot>>;
@@ -198,8 +246,36 @@ pub trait AutomationBackend: Send + Sync + 'static {
         story_key: Option<String>,
         scenario_key: String,
     ) -> BackendFuture<'_, StoryScenarioRunSnapshot>;
+    /// Export one scenario in an isolated context under the host operation lease.
+    fn record_scenario(
+        &self,
+        _: StoryRecordingRequest,
+    ) -> BackendFuture<'_, StoryRecordingSnapshot> {
+        Box::pin(async {
+            Err(StorybookAutomationError::UnsupportedCapability {
+                capability: AutomationCapability::ScenarioRecording,
+            })
+        })
+    }
     fn capture_current_story(
         &self,
         request: StoryScreenshotRequest,
     ) -> BackendFuture<'_, StoryCaptureSnapshot>;
+
+    /// Capture the Nth rendered frame after layout is ready, starting at one.
+    /// Hosts without a frame clock can still service ordinary first-frame captures.
+    fn capture_current_story_at_frame(
+        &self,
+        request: StoryScreenshotRequest,
+        frame: std::num::NonZeroU32,
+    ) -> BackendFuture<'_, StoryCaptureSnapshot> {
+        if frame.get() == 1 {
+            return self.capture_current_story(request);
+        }
+        Box::pin(async {
+            Err(StorybookAutomationError::CaptureUnavailable {
+                message: "this host does not support numbered frame capture".into(),
+            })
+        })
+    }
 }

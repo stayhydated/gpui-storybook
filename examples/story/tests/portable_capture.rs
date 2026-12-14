@@ -1,12 +1,8 @@
 //! End-to-end headless capture smoke test for the portable runner.
 //!
-//! The runner renders through `gpui_platform::current_headless_renderer`, which
-//! needs no display server or compositor: Linux uses the Wgpu platform renderer
-//! (hardware or Mesa software adapter) and macOS uses the Metal headless
-//! renderer. Windows has no headless renderer in the pinned `gpui-pre` stack,
-//! so this test only runs on the supported capture platforms.
+//! Linux and Windows use WGPU, macOS uses Metal. No display server is required.
 
-#![cfg(any(target_os = "linux", target_os = "macos"))]
+#![cfg(any(target_os = "linux", target_os = "macos", windows))]
 
 use std::{path::PathBuf, rc::Rc, sync::Arc};
 

@@ -151,9 +151,9 @@ pub(crate) fn tagged_interaction_step_schema<const N: usize>(
         .with_additional_properties(false)
 }
 
-pub(crate) fn interaction_step_schema() -> McpSchema {
+pub(crate) fn interaction_step_schema(drag: bool) -> McpSchema {
     let empty = |kind| tagged_interaction_step_schema(kind, [], []);
-    McpSchema::one_of([
+    let mut variants = vec![
         empty("focus_next"),
         empty("focus_previous"),
         empty("blur"),
@@ -299,11 +299,22 @@ pub(crate) fn interaction_step_schema() -> McpSchema {
             )],
             ["count"],
         ),
-    ])
+    ];
+    if drag {
+        variants.push(tagged_interaction_step_schema(
+            "pointer_drag",
+            [
+                ("from".to_owned(), story_point_schema()),
+                ("to".to_owned(), story_point_schema()),
+            ],
+            ["from", "to"],
+        ));
+    }
+    McpSchema::one_of(variants)
 }
 
-pub(crate) fn interaction_steps_schema() -> McpSchema {
-    McpSchema::array(interaction_step_schema())
+pub(crate) fn interaction_steps_schema(drag: bool) -> McpSchema {
+    McpSchema::array(interaction_step_schema(drag))
         .with_min_items(1)
         .with_max_items(gpui_storybook_automation::MAX_INTERACTION_STEPS)
 }

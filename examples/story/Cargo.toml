@@ -21,15 +21,17 @@ path = "examples/demo.rs"
 
 [features]
 default = [  ]
+driver = [ "gpui-storybook/driver" ]
 inspector = [ "gpui-storybook/inspector" ]
 mcp = [ "gpui-storybook/mcp" ]
 performance = [ "gpui-storybook/performance" ]
+video = [ "gpui-storybook/video", "gpui-storybook-test/video" ]
 
 [dependencies]
 es-fluent = { workspace = true }
 es-fluent-manager-embedded = { workspace = true }
-gpui-kit = { workspace = true }
 gpui-es-fluent = { workspace = true }
+gpui-kit = { workspace = true }
 gpui_platform = { workspace = true }
 gpui-storybook = { workspace = true }
 iso-types = { workspace = true }
@@ -40,7 +42,6 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-reqwest_client = { workspace = true }
 tracing-subscriber = { features = [ "env-filter" ], workspace = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
@@ -49,6 +50,7 @@ wasm-bindgen = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 gpui-storybook-test = { workspace = true }
+image = { workspace = true }
 tempfile = { workspace = true }
 
 [build-dependencies]

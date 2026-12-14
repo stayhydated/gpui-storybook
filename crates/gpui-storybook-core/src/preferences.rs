@@ -130,6 +130,11 @@ pub(crate) trait PreferenceRuntime: 'static {
     fn select_theme(&mut self, scheme: SystemColorScheme, theme: ThemeId, cx: &mut App);
     fn select_language(&mut self, value: PreferredLanguage, cx: &mut App);
     fn select_scrollbar(&mut self, value: PreferredScrollbar, cx: &mut App);
+    fn save_workspace(
+        &mut self,
+        value: gpui_storybook_preferences::WorkspacePreferences,
+        cx: &mut App,
+    );
     fn window_appearance_changed(&mut self, window: &mut Window, cx: &mut App);
     fn window_activated(&mut self, window: &mut Window, cx: &mut App);
     #[cfg(not(target_family = "wasm"))]
@@ -148,6 +153,17 @@ impl Global for StorybookPreferencesGlobal {}
 mod api;
 mod resolution;
 mod runtime;
+
+pub(crate) fn save_workspace(
+    value: gpui_storybook_preferences::WorkspacePreferences,
+    cx: &mut App,
+) {
+    if try_state(cx).is_some_and(|state| *state.saved.workspace != value) {
+        cx.update_global::<StorybookPreferencesGlobal, _>(|global, cx| {
+            global.0.save_workspace(value, cx)
+        });
+    }
+}
 
 pub(crate) use api::available_locales;
 #[cfg(not(target_family = "wasm"))]

@@ -151,6 +151,9 @@ impl LocaleApplicationError {
 /// Static Storybook configuration error returned before async loading starts.
 #[derive(Debug, thiserror::Error)]
 pub enum StorybookInitError {
+    /// MCP and the Kit driver cannot both own the process streams.
+    #[error("MCP stdio and GPUI_KIT_DRIVER=stdin are mutually exclusive")]
+    ConflictingStdio,
     /// A typed application language could not be converted to a BCP 47 tag.
     #[error("failed to convert Storybook language {language:?} to a BCP 47 tag")]
     InvalidLanguage {

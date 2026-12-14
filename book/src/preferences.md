@@ -79,6 +79,14 @@ startup and checks again when a Storybook window becomes active.
 Explicit appearance or language choices ignore later system changes until the
 user selects `System` again.
 
+## Restore the workspace
+
+The optional `workspace` field stores up to 64 navigation entries and 50 recent
+test summaries, favorites, panel sizes and placement, the selected built-in tab
+and named preview links. Presets contain the exposed control values. The same
+consumer-scoped persistence policy and serialized save queue apply. MCP stdio
+uses temporary preferences; startup captures disable persistence.
+
 ## Apply launch-only overrides
 
 Programmatic and TOML overrides affect only resolved values for the current

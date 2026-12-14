@@ -35,7 +35,7 @@
 //!   title-bar additions
 //! - `language`, `preferences`, and `i18n`: typed locale abstraction,
 //!   saved/resolved runtime state, and bridge into
-//!   `es-fluent`, `gpui-es-fluent`, and `gpui-component`
+//!   `es-fluent`, `es-fluent-manager-embedded`, and `gpui-component`
 //! - `assets`: embedded Storybook assets plus delegated component assets
 //! - `registry`: typed `inventory` entry definitions shared with the facade
 //!   and macro crates, plus registration metadata copied into runtime story

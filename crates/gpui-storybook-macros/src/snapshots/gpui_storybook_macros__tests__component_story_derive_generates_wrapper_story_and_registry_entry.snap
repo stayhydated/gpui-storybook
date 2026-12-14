@@ -68,10 +68,11 @@ impl ::gpui_storybook::Story for __ButtonChipComponentStoryView {
 static __gpui_storybook_story_key_marker_ButtonChip: u8 = 0;
 gpui_storybook::__inventory::submit! {
     ::gpui_storybook::__registry::StoryEntry::new(concat!(::std::env!("CARGO_PKG_NAME"),
-    "-", "ButtonChip"), "ButtonChip", Some("Components"), None, | window, cx | {
-    ::gpui_storybook::StoryContainer::panel:: < __ButtonChipComponentStoryView > (window,
-    cx) },
+    "-", "ButtonChip"), "ButtonChip", Some("Components"), None,
+    ::gpui_storybook::__registry::PreparedStory::for_story:: <
+    __ButtonChipComponentStoryView >,
     ::gpui_storybook::__registry::StoryRegistrationSource::new(::std::env!("CARGO_PKG_NAME"),
     ::std::env!("CARGO_MANIFEST_DIR"), ::std::file!(), ::std::line!(),),)
     .with_autodoc(::gpui_storybook::__registry::StoryAutodoc::new("", & []))
+    .with_source_preview("#[storybook(section = \"Components\")]\npub struct ButtonChip;\n")
 }

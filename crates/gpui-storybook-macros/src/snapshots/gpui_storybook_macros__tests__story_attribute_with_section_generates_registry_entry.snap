@@ -1,5 +1,5 @@
 ---
-source: crates/gpui-storybook-macros/src/lib.rs
+source: crates/gpui-storybook-macros/src/tests.rs
 expression: snapshot_tokens(expanded)
 ---
 pub struct ButtonStory;
@@ -16,9 +16,10 @@ pub struct ButtonStory;
 static __gpui_storybook_story_key_marker_ButtonStory: u8 = 0;
 gpui_storybook::__inventory::submit! {
     ::gpui_storybook::__registry::StoryEntry::new(concat!(::std::env!("CARGO_PKG_NAME"),
-    "-", "ButtonStory"), "ButtonStory", Some("Components"), None, | window, cx | {
-    ::gpui_storybook::StoryContainer::panel:: < ButtonStory > (window, cx) },
+    "-", "ButtonStory"), "ButtonStory", Some("Components"), None,
+    ::gpui_storybook::__registry::PreparedStory::for_story:: < ButtonStory >,
     ::gpui_storybook::__registry::StoryRegistrationSource::new(::std::env!("CARGO_PKG_NAME"),
     ::std::env!("CARGO_MANIFEST_DIR"), ::std::file!(), ::std::line!(),),)
     .with_autodoc(::gpui_storybook::__registry::StoryAutodoc::new("", & []))
+    .with_source_preview("pub struct ButtonStory;\n")
 }

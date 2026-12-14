@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::test::TestWindowExt as _;
 
 #[test]
 fn action_debugger_formats_multi_stroke_bindings() {
@@ -20,10 +21,7 @@ fn action_debugger_formats_multi_stroke_bindings() {
 
 #[gpui_kit::test]
 fn action_debugger_keeps_only_selected_story_actions(cx: &mut TestAppContext) {
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |_, cx| cx.new(ActionScopeFixture::new))
-            .expect("action scope test window")
-    });
+    let window = cx.add_window(|_, cx| ActionScopeFixture::new(cx));
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let fixture = window
         .root(&mut visual_cx)
@@ -35,24 +33,27 @@ fn action_debugger_keeps_only_selected_story_actions(cx: &mut TestAppContext) {
         (fixture.shell_focus.clone(), fixture.story_focus.clone())
     });
 
-    visual_cx.update(|window, _| {
+    visual_cx.update(|window, cx| {
         assert!(!is_story_scoped_action(
             &ShellAction,
             &story_focus,
             &shell_focus,
             window,
+            cx,
         ));
         assert!(is_story_scoped_action(
             &StoryAction,
             &story_focus,
             &shell_focus,
             window,
+            cx,
         ));
         assert!(!is_story_scoped_action(
             &NestedInputAction,
             &story_focus,
             &shell_focus,
             window,
+            cx,
         ));
     });
     let action_names = visual_cx.update(|window, cx| {
@@ -76,13 +77,8 @@ fn action_debugger_keeps_only_selected_story_actions(cx: &mut TestAppContext) {
 fn action_debugger_uses_the_story_root_instead_of_its_nested_interaction_focus(
     cx: &mut TestAppContext,
 ) {
-    let window = cx.update(|cx| {
-        gpui_kit::init(cx);
-        cx.open_window(Default::default(), |window, cx| {
-            cx.new(|cx| StoryContainerActionFixture::new(window, cx))
-        })
-        .expect("story container action fixture window")
-    });
+    cx.update(gpui_kit::init);
+    let window = cx.add_window(StoryContainerActionFixture::new);
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let fixture = window
         .root(&mut visual_cx)
@@ -103,20 +99,22 @@ fn action_debugger_uses_the_story_root_instead_of_its_nested_interaction_focus(
         )
     });
 
-    visual_cx.update(|window, _| {
-        assert!(window.is_action_available_in(&NestedInputAction, &interaction_focus));
-        assert!(!window.is_action_available_in(&NestedInputAction, &action_scope_focus));
+    visual_cx.update(|window, cx| {
+        assert!(window.is_action_available_in(&NestedInputAction, &interaction_focus, cx));
+        assert!(!window.is_action_available_in(&NestedInputAction, &action_scope_focus, cx));
         assert!(is_story_scoped_action(
             &StoryAction,
             &action_scope_focus,
             &shell_focus,
             window,
+            cx,
         ));
         assert!(!is_story_scoped_action(
             &ShellAction,
             &action_scope_focus,
             &shell_focus,
             window,
+            cx,
         ));
     });
 
@@ -140,19 +138,8 @@ fn action_debugger_uses_the_story_root_instead_of_its_nested_interaction_focus(
 #[gpui_kit::test]
 fn action_reset_toolbar_stays_visible_and_recreates_the_story(cx: &mut TestAppContext) {
     ACTION_RESET_STORY_CREATIONS.store(0, Ordering::SeqCst);
-    let window = cx.update(|cx| {
-        gpui_kit::init(cx);
-        let options = gpui_kit::WindowOptions {
-            window_bounds: Some(gpui_kit::WindowBounds::Windowed(
-                gpui_kit::Bounds::centered(None, size(px(800.), px(360.)), cx),
-            )),
-            ..Default::default()
-        };
-        cx.open_window(options, |window, cx| {
-            cx.new(|cx| ActionResetWorkbenchFixture::new(window, cx))
-        })
-        .expect("action reset test window")
-    });
+    cx.update(gpui_kit::init);
+    let window = cx.open_window(size(px(800.), px(360.)), ActionResetWorkbenchFixture::new);
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let fixture = window
         .root(&mut visual_cx)
@@ -211,10 +198,7 @@ fn action_reset_toolbar_stays_visible_and_recreates_the_story(cx: &mut TestAppCo
         "action rows should move beneath the fixed toolbar: before={dispatch:?}, after={dispatch_after:?}"
     );
 
-    let reset = visual_cx
-        .debug_bounds("workbench-actions-reset")
-        .expect("Actions toolbar Reset button should remain visible");
-    visual_cx.simulate_click(reset.center(), gpui_kit::Modifiers::none());
+    visual_cx.update(|window, cx| window.click("reset-action-story", cx));
     visual_cx.run_until_parked();
     visual_cx.update(|window, cx| {
         _ = window.draw(cx);

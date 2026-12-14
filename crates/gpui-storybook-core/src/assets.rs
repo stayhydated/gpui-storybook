@@ -5,10 +5,44 @@ use rust_embed::RustEmbed;
 
 pub use gpui_kit::assets::Assets as ComponentAssets;
 
+// Kit's default component bundle only contains icons its own widgets use.
+gpui_kit::assets::icon_assets!(
+    GalleryIcons,
+    [
+        Activity,
+        ArrowLeft,
+        ArrowRight,
+        Star,
+        Command,
+        AppWindow,
+        Bookmark,
+        CirclePlay,
+        Grid2x2,
+        Grid3x3,
+        Image,
+        Tags,
+        Layers,
+        Monitor,
+        MonitorSmartphone,
+        MousePointerClick,
+        PaintBucket,
+        PanelBottom,
+        PanelBottomClose,
+        PanelBottomOpen,
+        RotateCcw,
+        Scan,
+        SearchX,
+        SlidersHorizontal,
+        Smartphone,
+        SquareMousePointer,
+        Tablet,
+    ]
+);
+
 #[cfg(target_family = "wasm")]
 thread_local! {
     static COMPONENT_ASSETS: ComponentAssets = ComponentAssets::new(
-        "https://raw.githubusercontent.com/longbridge/gpui-kit/v0.9.0/crates/assets"
+        "https://raw.githubusercontent.com/longbridge/gpui-kit/v1.0.0/crates/assets"
     );
 }
 
@@ -48,6 +82,9 @@ impl AssetSource for Assets {
         }
 
         if path.starts_with("icons/") {
+            if let Some(icon) = GalleryIcons.load(path)? {
+                return Ok(Some(icon));
+            }
             return load_component_asset(path);
         }
 
@@ -61,6 +98,9 @@ impl AssetSource for Assets {
 
         if path.is_empty() || path.starts_with("icons") || "icons".starts_with(path) {
             results.extend(list_component_assets(path)?);
+            results.extend(GalleryIcons.list(path)?);
+            results.sort_unstable();
+            results.dedup();
         }
 
         results.extend(

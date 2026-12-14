@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use serde::{Deserialize, Serialize};
-use std::{borrow::Borrow, rc::Rc};
+use std::rc::Rc;
 
 type StoryRecreateFn = fn(
     &mut Window,
@@ -92,6 +92,9 @@ pub struct StoryContainer {
     tab_group: Option<gpui_kit::WeakEntity<TabGroup>>,
     story: Option<AnyView>,
     control_target: Option<Rc<dyn ControlTarget>>,
+    fixtures: Vec<Box<dyn std::any::Any>>,
+    pub(crate) visibility:
+        std::collections::BTreeMap<String, (String, crate::controls::ControlValue)>,
     presentation: StoryPresentation,
     responsive_size: Option<Size<Pixels>>,
     canvas_bounds: Option<Bounds<Pixels>>,
@@ -113,6 +116,11 @@ pub struct StoryContainer {
     pub title_fn: Option<Box<dyn Fn(&App) -> String>>,
     pub description_fn: Option<Box<dyn Fn(&App) -> String>>,
     scenarios: Vec<StoryScenario>,
+    pub(crate) tags: Vec<String>,
+    pub(crate) dependencies: Vec<String>,
+    pub(crate) example_code: Option<SharedString>,
+    pub(crate) events: std::collections::VecDeque<crate::automation::StoryEvent>,
+    pub(crate) focus_trace: Option<Vec<String>>,
     recreate: Option<StoryRecreateFn>,
     recreation_generation: u64,
     workbench_focus_subscription: Option<Subscription>,

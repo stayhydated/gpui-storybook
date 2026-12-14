@@ -97,6 +97,7 @@ pub(super) fn saved_preferences() -> StorybookPreferences {
         dark_theme: Some(theme("dark-ocean")),
         language: PreferredLanguage::Explicit(language("fr")),
         scrollbar: PreferredScrollbar::Always,
+        workspace: Default::default(),
     }
 }
 

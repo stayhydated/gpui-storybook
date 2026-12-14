@@ -152,7 +152,12 @@ pub(super) fn registration_tokens(
     entry_name: &str,
     section: Option<&SectionArg>,
     autodoc: TokenStream2,
+    declaration: TokenStream2,
 ) -> TokenStream2 {
+    let source = match syn::parse2::<syn::File>(declaration) {
+        Ok(file) => prettyplease::unparse(&file),
+        Err(error) => return error.into_compile_error(),
+    };
     let (section_value, section_order) = section_tokens(section);
     let marker_ident = format_ident!("__gpui_storybook_story_key_marker_{entry_name}");
 
@@ -173,9 +178,7 @@ pub(super) fn registration_tokens(
                 #entry_name,
                 #section_value,
                 #section_order,
-                |window, cx| {
-                    ::gpui_storybook::StoryContainer::panel::<#story_type>(window, cx)
-                },
+                ::gpui_storybook::__registry::PreparedStory::for_story::<#story_type>,
                 ::gpui_storybook::__registry::StoryRegistrationSource::new(
                     ::std::env!("CARGO_PKG_NAME"),
                     ::std::env!("CARGO_MANIFEST_DIR"),
@@ -184,6 +187,7 @@ pub(super) fn registration_tokens(
                 ),
             )
             .with_autodoc(#autodoc)
+            .with_source_preview(#source)
         }
     }
 }
@@ -207,6 +211,7 @@ pub(super) fn story_impl(args: TokenStream2, input: TokenStream2) -> TokenStream
         &struct_name_str,
         args.section.as_ref(),
         autodoc,
+        quote!(#input_struct),
     );
 
     quote! {

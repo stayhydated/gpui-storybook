@@ -52,6 +52,8 @@
 //! Feature boundaries:
 //!
 //! - `capture`: enables the gallery image capture backend
+//! - `driver`: enables GPUI Kit's opt-in native debug driver and observed target
+//!   metadata. Set `GPUI_KIT_DRIVER=stdin` or `socket:<path>` before startup.
 //! - `macros`: re-exports proc macros from `gpui-storybook-macros`
 //! - `inspector`: adds GPUI Inspector activation and story-root metadata; the
 //!   Inspect tab's story key and source remain part of the base workbench
@@ -59,10 +61,10 @@
 //!   re-exports automation and capture helpers. Generic remote input tools are
 //!   advertised only when
 //!   `GPUI_STORYBOOK_MCP_ALLOW_INTERACTION=1`; typed controls remain available
-//!   without that capability. This feature is supported on Linux and macOS;
-//!   enabling it on Windows or another target produces a compile-time error.
+//!   without that capability. This feature supports Linux, macOS and Windows.
 //! - `performance`: enables GPUI window profiler histograms and the debug frame
 //!   overlay in the Perf workbench tab
+//! - `video`: registers an isolated scenario MP4 exporter on Linux, macOS and Windows
 //!
 //! Applications with embedded locale assets should call
 //! `es_fluent_build::track_i18n_assets()` from `build.rs`. Define the embedded
@@ -80,10 +82,11 @@
 //! as diagnostics and are retried on later window activation without falsifying
 //! storage state.
 
-#[cfg(all(feature = "mcp", not(any(target_os = "linux", target_os = "macos"))))]
-compile_error!(
-    "the `gpui-storybook/mcp` feature supports Linux and macOS; Windows and other targets are unsupported"
-);
+#[cfg(all(
+    feature = "mcp",
+    not(any(target_os = "linux", target_os = "macos", windows))
+))]
+compile_error!("the `gpui-storybook/mcp` feature supports Linux, macOS and Windows");
 
 #[cfg(feature = "macros")]
 pub use gpui_storybook_macros::*;
@@ -98,6 +101,7 @@ use std::{
 use std::path::Path;
 
 pub mod preferences;
+pub use gpui_storybook_preferences::{WorkspaceLayout, WorkspacePreferences};
 pub use preferences::{
     ColorSchemeResolution, ColorSchemeSource, ConsumerId, ConsumerIdError, LanguageResolution,
     LanguageSource, LanguageTag, LocaleApplicationError, PersistenceMode, PersistenceStatus,
@@ -108,13 +112,17 @@ pub use preferences::{
     ThemeIdError, ThemeResolution, ThemeSource, UnsupportedValueSource,
 };
 
-pub use gpui_es_fluent::try_localize_message;
+pub use gpui_storybook_core::automation::{
+    WorkshopEvent, WorkshopRequest, WorkshopSnapshot, WorkshopUpdates,
+};
 pub use gpui_storybook_core::catalog::{
     StaticControlKind, StaticControlSpec, StoryCatalog, StoryCatalogEntry, StoryCatalogExportError,
     StoryCatalogSource, export_static_catalog_json, export_static_catalog_json_pretty,
     static_story_catalog, static_story_catalog_json, static_story_catalog_json_pretty,
     write_static_catalog_json, write_static_catalog_json_pretty,
 };
+#[cfg(feature = "capture")]
+pub use gpui_storybook_core::registry::static_capture_catalog;
 pub use gpui_storybook_core::registry::{
     RegisteredStoryMetadata, StoryAutodoc, StoryKey, StoryName, StorySectionName,
 };
@@ -128,14 +136,16 @@ pub use gpui_storybook_core::{
     assets::Assets,
     automation::{
         AutomationBackend, AutomationCapabilities, AutomationCapability, BackendFuture,
-        SharedAutomationBackend, SharedStorybookAutomation, StoryActionSnapshot,
-        StoryCaptureSnapshot, StoryInteractionCaptureRequest, StoryInteractionDispatch,
-        StoryInteractionObservation, StoryInteractionPostcondition,
-        StoryInteractionPostconditionSnapshot, StoryInteractionRequest, StoryInteractionSnapshot,
-        StoryInteractionStep, StoryInteractionTargetBounds, StoryInteractionTargetSnapshot,
+        ScenarioResult, SharedAutomationBackend, SharedStorybookAutomation, StoryActionSnapshot,
+        StoryCaptureSnapshot, StoryDocumentation, StoryEvent, StoryFinding, StoryInspection,
+        StoryInteractionCaptureRequest, StoryInteractionDispatch, StoryInteractionObservation,
+        StoryInteractionPostcondition, StoryInteractionPostconditionSnapshot,
+        StoryInteractionRequest, StoryInteractionSnapshot, StoryInteractionStep,
+        StoryInteractionTargetBounds, StoryInteractionTargetSnapshot,
         StoryInteractionTargetsSnapshot, StoryModifier, StoryModifiers, StoryMouseButton,
-        StoryPoint, StoryPointSpace, StoryScenarioRunSnapshot, StoryScenariosSnapshot,
-        StorySemanticValueSnapshot, StorySemanticValuesSnapshot, StorybookAutomation,
+        StoryPoint, StoryPointSpace, StoryRecordingRequest, StoryRecordingSnapshot,
+        StoryScenarioRunSnapshot, StoryScenariosSnapshot, StorySemanticValueSnapshot,
+        StorySemanticValuesSnapshot, StorySuiteReport, StoryTargetObservation, StorybookAutomation,
         StorybookAutomationError, default_storybook_automation,
     },
     capture_region::{
@@ -147,7 +157,7 @@ pub use gpui_storybook_core::{
         ControlTarget, ControlValue, ControlValueField, StoryControls, choice_control_value,
         control_color, hsla_color, parse_choice_control_value,
     },
-    gallery::Gallery,
+    gallery::{Gallery, record_story_event},
     language::{CurrentLanguage, Language},
     presentation::{StoryCanvasBackground, StoryPresentation, StoryViewportPreset},
     story::themes::STORYBOOK_THEME_DIR_ENV,
@@ -156,23 +166,25 @@ pub use gpui_storybook_core::{
         StorySection, StorySectionBase, StorySectionTitle, Substory, create_storybook_window,
         section,
     },
-    storybook_window_ui::{StorybookWindow, StorybookWindowUi},
+    storybook_window_ui::{
+        StorybookWindow, StorybookWindowUi, register_story_decorator, register_story_fixture,
+    },
     theme_workbench::{ThemeColorRow, ThemeDraft, ThemeDraftError, theme_color_rows},
     workbench::{StoryWorkbench, WorkbenchState, WorkbenchTab},
 };
 
+pub use gpui_es_fluent::try_localize_message;
 #[doc(hidden)]
 pub use gpui_storybook_core::registry as __registry;
 
 #[doc(hidden)]
 pub use inventory as __inventory;
 
-#[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
-pub mod mcp {
-    pub use gpui_storybook_mcp::*;
-}
+#[cfg(feature = "mcp")]
+pub use gpui_storybook_mcp as mcp;
 
-#[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+/// Startup capture helpers for native Storybook hosts.
+#[cfg(feature = "mcp")]
 pub mod capture {
     pub use gpui_storybook_mcp::capture::*;
 }
@@ -235,13 +247,17 @@ struct StoryGroupKey {
 }
 
 mod automation;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+mod desktop;
+#[cfg(any(target_os = "linux", target_os = "macos", windows))]
+pub use desktop::run_storybook;
 mod config;
 mod entries;
 mod init;
 mod stories;
 
 use automation::install_live_automation;
-#[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+#[cfg(feature = "mcp")]
 use automation::start_mcp_automation;
 pub use automation::try_preference_state;
 use config::{
@@ -254,7 +270,7 @@ use entries::group_duplicate_story_titles;
 #[cfg(test)]
 use init::StorybookInitialized;
 pub use init::init;
-#[cfg(all(test, feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+#[cfg(all(test, feature = "mcp"))]
 use init::{AutomationPreferenceProfile, apply_automation_preference_profile};
 pub use stories::generate_stories;
 #[cfg(test)]

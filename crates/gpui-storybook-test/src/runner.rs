@@ -1,4 +1,11 @@
 use super::*;
+use gpui_storybook_core::registry::{PreparedStory, RegisteredStoryMetadata};
+
+pub(super) struct PlannedStory {
+    descriptor: StoryDescriptor,
+    metadata: RegisteredStoryMetadata,
+    pub(super) prepared: PreparedStory,
+}
 
 /// Headless story runner with fresh-context isolation for every case.
 /// Theme, controls, and case configuration are installed before story activation.
@@ -185,18 +192,40 @@ impl HeadlessStoryRunner {
     }
 
     fn open_case(&self, case: CaptureCase) -> Result<PortableStory, StorybookTestError> {
+        let plan = self.plan_story(&case.story_key)?;
+        self.open_planned(case, plan)
+    }
+
+    pub(super) fn plan_story(&self, key: &str) -> Result<PlannedStory, StorybookTestError> {
         let descriptor = self
             .discover()?
             .into_iter()
-            .find(|story| story.key() == case.story_key)
+            .find(|story| story.key() == key)
             .ok_or_else(|| StorybookTestError::StoryNotFound {
-                key: case.story_key.clone(),
+                key: key.to_owned(),
             })?;
         let entry = descriptor
             .entry()
             .ok_or_else(|| StorybookTestError::StoryNotExecutable {
-                key: case.story_key.clone(),
+                key: key.to_owned(),
             })?;
+        Ok(PlannedStory {
+            descriptor,
+            metadata: entry.metadata(),
+            prepared: entry.prepare(),
+        })
+    }
+
+    pub(super) fn open_planned(
+        &self,
+        case: CaptureCase,
+        plan: PlannedStory,
+    ) -> Result<PortableStory, StorybookTestError> {
+        let PlannedStory {
+            descriptor,
+            metadata,
+            prepared,
+        } = plan;
         validate_case_configuration(&case, &self.config)?;
 
         #[cfg(not(feature = "performance"))]
@@ -204,13 +233,7 @@ impl HeadlessStoryRunner {
             return Err(StorybookTestError::PerformanceUnavailable);
         }
 
-        let text_system: Arc<dyn PlatformTextSystem> =
-            Arc::new(gpui_wgpu::CosmicTextSystem::new(&self.config.font_fallback));
-        let mut context = HeadlessAppContext::with_platform(
-            text_system,
-            self.config.asset_source.clone(),
-            gpui_platform::current_headless_renderer,
-        );
+        let mut context = self.config.headless_context();
 
         context.update(|app| {
             initialize_portable_story_app(app)?;
@@ -220,57 +243,45 @@ impl HeadlessStoryRunner {
             Ok::<_, StorybookTestError>(())
         })?;
 
-        let setup_error = Rc::new(RefCell::new(None));
-        let setup_error_for_window = setup_error.clone();
-        let configurator = self.config.case_configurator.clone();
-        let route_capture = self.config.route_capture.clone();
-        let section = descriptor.metadata.section.clone();
-        let case_for_window = case.clone();
+        let mut setup_error = None;
         let viewport = size(
             px(case.viewport.width as f32),
             px(case.viewport.height as f32),
         );
         let window = context
-            .open_window(viewport, move |window, app| {
-                let story = (entry.create_fn)(window, app);
+            .open_window(viewport, |window, app| {
+                let story = prepared.create(window, app);
                 story.update(app, |story, cx| {
-                    story.section = section.clone().map(Into::into);
-                    story.set_registration_metadata(entry.metadata());
+                    story.section = descriptor.metadata.section.clone().map(Into::into);
+                    story.set_registration_metadata(metadata);
                     story.set_presentation(StoryPresentation {
-                        viewport: viewport_preset(&case_for_window.viewport),
-                        background: case_for_window.presentation.background,
+                        viewport: viewport_preset(&case.viewport),
+                        background: case.presentation.background,
                     });
                     cx.notify();
                 });
 
-                apply_builtin_theme(&case_for_window.theme, window, app);
-                if let Err(error) = apply_controls_to_story(
-                    &story,
-                    &case_for_window.story_key,
-                    &case_for_window.controls.values,
-                    app,
-                ) {
-                    *setup_error_for_window.borrow_mut() = Some(error);
-                }
-
-                if setup_error_for_window.borrow().is_none()
-                    && let Some(configurator) = configurator
-                    && let Err(message) = configurator(&case_for_window, &story, window, app)
-                {
-                    *setup_error_for_window.borrow_mut() =
-                        Some(StorybookTestError::CaseConfiguration {
-                            axis: configuration_axis(&case_for_window),
-                            message,
-                        });
-                }
-                if setup_error_for_window.borrow().is_none() {
-                    use gpui_kit::component::dock::BasePanel as _;
-                    story.update(app, |story, cx| story.set_active(true, window, cx));
-                }
+                apply_builtin_theme(&case.theme, window, app);
+                setup_error =
+                    apply_controls_to_story(&story, &case.story_key, &case.controls.values, app)
+                        .and_then(|()| {
+                            if let Some(configurator) = &self.config.case_configurator {
+                                configurator(&case, &story, window, app).map_err(|message| {
+                                    StorybookTestError::CaseConfiguration {
+                                        axis: configuration_axis(&case),
+                                        message,
+                                    }
+                                })?;
+                            }
+                            use gpui_kit::component::dock::BasePanel as _;
+                            story.update(app, |story, cx| story.set_active(true, window, cx));
+                            Ok(())
+                        })
+                        .err();
                 story
             })
             .map_err(headless_error)?;
-        if let Some(error) = setup_error.borrow_mut().take() {
+        if let Some(error) = setup_error {
             return Err(error);
         }
         let story = window.entity(&context).map_err(headless_error)?;
@@ -280,7 +291,7 @@ impl HeadlessStoryRunner {
             story,
             descriptor,
             case,
-            route_capture,
+            route_capture: self.config.route_capture.clone(),
         })
     }
 
