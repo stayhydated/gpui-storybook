@@ -10,6 +10,9 @@ fn workbench_tabs_have_stable_persisted_indices() {
         (WorkbenchTab::Scenarios, 4),
         #[cfg(feature = "performance")]
         (WorkbenchTab::Performance, 5),
+        #[cfg(feature = "capture")]
+        (WorkbenchTab::Visual, WorkbenchTab::BUILTINS - 1),
+        (WorkbenchTab::Extension(0), WorkbenchTab::BUILTINS),
     ] {
         assert_eq!(tab.index(), index);
         assert_eq!(WorkbenchTab::from_index(index), tab);
@@ -117,6 +120,15 @@ fn responsive_viewport_inherits_the_previous_fixed_preset(cx: &mut App) {
     assert_eq!(
         state.read(cx).responsive_size(),
         Some(size(px(1440.), px(900.)))
+    );
+    state.update(cx, |state, cx| {
+        state.set_background(StoryCanvasBackground::Light, cx);
+        state.fit_canvas(cx);
+    });
+    assert_eq!(state.read(cx).responsive_size(), None);
+    assert_eq!(
+        state.read(cx).presentation().background,
+        StoryCanvasBackground::Light
     );
 }
 

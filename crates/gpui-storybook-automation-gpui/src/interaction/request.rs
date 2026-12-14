@@ -25,6 +25,8 @@ pub enum PreparedInteractionStep {
     Text(Keystroke),
     DispatchAction(Box<dyn Action>),
     PointerMove(StoryPoint),
+    #[cfg(feature = "driver")]
+    PointerDrag(StoryPoint, StoryPoint),
     PointerClick {
         point: StoryPoint,
         button: StoryMouseButton,
@@ -93,6 +95,16 @@ pub fn prepare_interaction_steps(
             },
             StoryInteractionStep::PointerMove { point } => {
                 Ok(PreparedInteractionStep::PointerMove(*point))
+            },
+            #[cfg(feature = "driver")]
+            StoryInteractionStep::PointerDrag { from, to } => {
+                Ok(PreparedInteractionStep::PointerDrag(*from, *to))
+            },
+            #[cfg(not(feature = "driver"))]
+            StoryInteractionStep::PointerDrag { .. } => {
+                Err(StorybookAutomationError::UnsupportedCapability {
+                    capability: AutomationCapability::PointerDrag,
+                })
             },
             StoryInteractionStep::PointerClick {
                 point,

@@ -8,6 +8,10 @@ from the [`gpui-storybook` facade][facade].
 
 Requires Rust 1.100 or newer.
 
+`WorkspacePreferences` stores favorites, history, pane dimensions, the active
+tab, named preview links and recent run summaries in the same serialized
+preference record. Older documents default to an empty workspace.
+
 See the [preference API source][api] for persistence modes, cancellation,
 recovery, and saved-versus-resolved preference semantics.
 

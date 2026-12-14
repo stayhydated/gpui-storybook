@@ -57,22 +57,13 @@ impl StoryWorkbench {
                 .child("Select a story")
                 .into_any_element();
         };
-        let action_scope_focus = {
-            let story = story.read(cx);
-            story.action_scope_focus_handle()
-        };
-        let Some(action_scope_focus) = action_scope_focus else {
-            return v_flex()
-                .id("workbench-actions")
-                .p_4()
-                .text_color(cx.theme().muted_foreground)
-                .child("No action scope")
-                .into_any_element();
-        };
-        let actions = story_scoped_actions(&action_scope_focus, &self.focus_handle, window, cx);
+        let action_scope_focus = story.read(cx).action_scope_focus_handle();
+        let actions = action_scope_focus
+            .as_ref()
+            .map(|focus| story_scoped_actions(focus, &self.focus_handle, window, cx))
+            .unwrap_or_default();
         let actions_empty = actions.is_empty();
-        let any_scenario_running =
-            matches!(&self.scenario_run, Some(ScenarioRunState::Running { .. }));
+        let any_scenario_running = self.is_running();
         let toolbar = self.render_story_reset_toolbar(
             "reset-action-story",
             "workbench-actions-sticky-header",
@@ -93,12 +84,15 @@ impl StoryWorkbench {
                 .action_schema_by_name(name, &mut schema_generator)
                 .flatten()
                 .and_then(|schema| serde_json::to_string(&schema).ok());
+            let focus = action_scope_focus
+                .as_ref()
+                .expect("scoped actions have a focus handle");
             let bindings = window
-                .bindings_for_action_in(action.as_ref(), &action_scope_focus)
+                .bindings_for_action_in(action.as_ref(), focus)
                 .into_iter()
                 .map(|binding| format_key_binding(&binding, os))
                 .collect::<Vec<_>>();
-            let dispatch_focus = action_scope_focus.clone();
+            let dispatch_focus = focus.clone();
 
             v_flex()
                 .id(format!("workbench-action-{name}"))
@@ -117,6 +111,12 @@ impl StoryWorkbench {
                                 .label("Dispatch")
                                 .xsmall()
                                 .on_click(move |_, window, cx| {
+                                    crate::gallery::record_story_event(
+                                        name,
+                                        serde_json::Value::Null,
+                                        window,
+                                        cx,
+                                    );
                                     dispatch_focus.dispatch_action(action.as_ref(), window, cx);
                                 }),
                         ),
@@ -147,6 +147,8 @@ impl StoryWorkbench {
                 })
         });
 
+        let entries = &story.read(cx).events;
+        let clear = story.clone();
         v_flex()
             .id("workbench-actions")
             .size_full()
@@ -166,6 +168,47 @@ impl StoryWorkbench {
                             .px_4()
                             .pb_4()
                             .gap_2()
+                            .child(
+                                h_flex()
+                                    .pt_2()
+                                    .gap_2()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_semibold()
+                                            .child(format!("Events ({})", entries.len())),
+                                    )
+                                    .child(
+                                        Button::new("clear-story-events")
+                                            .xsmall()
+                                            .ghost()
+                                            .label("Clear")
+                                            .disabled(entries.is_empty())
+                                            .on_click(move |_, window, cx| {
+                                                clear.update(cx, |story, cx| {
+                                                    story.events.clear();
+                                                    cx.notify();
+                                                });
+                                                window.refresh();
+                                            }),
+                                    ),
+                            )
+                            .children(entries.iter().rev().map(|event| {
+                                h_flex()
+                                    .gap_2()
+                                    .text_xs()
+                                    .child(
+                                        div()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child(format!("#{}", event.sequence)),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_color(crate::gallery::accent(cx))
+                                            .child(event.name.clone()),
+                                    )
+                                    .child(div().flex_1().child(event.arguments.to_string()))
+                            }))
                             .when(actions_empty, |this| {
                                 this.child(
                                     div()

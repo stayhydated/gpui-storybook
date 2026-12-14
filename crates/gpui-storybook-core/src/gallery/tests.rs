@@ -5,7 +5,8 @@ use crate::controls::{
 use crate::registry::{RegisteredStoryMetadata, StoryKey, StoryName};
 use crate::story::Story;
 use crate::storybook_window_ui::StorybookWindowUi;
-use gpui_kit::{Focusable, Modifiers, MouseButton, TestAppContext, VisualTestContext, point};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{Focusable, Modifiers, TestAppContext, VisualTestContext, point};
 use tokio::sync::oneshot;
 
 struct ControlledStory {
@@ -203,7 +204,7 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
         .update(cx, |gallery, window, cx| {
             assert_eq!(gallery.active_index, Some(1));
             assert!(gallery.left_sidebar_visible);
-            assert!(gallery.right_sidebar_visible);
+            assert!(gallery.workbench_visible);
             assert!(gallery.workbench_state.read(cx).automation().is_some());
             assert_eq!(
                 gallery
@@ -233,6 +234,7 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
                 Err(StorybookAutomationError::StoryNotFound { key }) if key == "missing"
             ));
 
+            gallery.docs = true;
             let (response, mut result) = oneshot::channel();
             gallery.handle_automation_command(
                 StorybookAutomationCommand::OpenStory {
@@ -244,6 +246,10 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
                 },
                 window,
                 cx,
+            );
+            assert!(
+                !gallery.docs,
+                "opening a route should restore the live canvas"
             );
             assert_eq!(
                 result
@@ -259,6 +265,7 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
             let (response, mut result) = oneshot::channel();
             gallery.handle_automation_command(
                 StorybookAutomationCommand::RunSteps {
+                    debug: false,
                     request_id: 8,
                     request: crate::automation::StoryInteractionRequest {
                         story_key: Some("crate-ButtonStory".to_owned()),
@@ -300,6 +307,7 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
             drop(cancelled);
             gallery.handle_automation_command(
                 StorybookAutomationCommand::RunSteps {
+                    debug: false,
                     request_id: 9,
                     request: crate::automation::StoryInteractionRequest {
                         story_key: Some("crate-ButtonStory".to_owned()),
@@ -353,6 +361,7 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
             gallery.handle_automation_command(
                 StorybookAutomationCommand::CaptureCurrentStory {
                     request_id: 7,
+                    frame: frame_capture::CaptureFrame::new(1),
                     request: StoryScreenshotRequest::default(),
                     response,
                     operation: automation
@@ -370,7 +379,8 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
         .expect("gallery should update");
 }
 
-fn exercise_capture_dimensions(app: &mut TestAppContext) {
+#[gpui_kit::test]
+fn capture_dimensions_override_preview_and_keep_chrome_outside_the_story(app: &mut TestAppContext) {
     let mut gallery = None;
     app.update(gpui_kit::init);
     let window = app.open_window(gpui_kit::size(px(2600.), px(1600.)), |window, cx| {
@@ -457,12 +467,55 @@ fn exercise_capture_dimensions(app: &mut TestAppContext) {
         assert_eq!(region.bounds, canvas);
         assert_eq!(region.viewport_bounds, canvas);
         let workbench = cx
-            .debug_bounds("gallery-right-sidebar")
+            .debug_bounds("gallery-bottom-workbench")
             .expect("workbench should remain mounted");
-        assert!(canvas.right() <= workbench.left());
+        assert!(canvas.bottom() <= workbench.top());
         assert!(cx.debug_bounds("gallery-left-sidebar").is_some());
         assert_eq!(cx.debug_bounds("story-canvas-resize-corner"), None);
     }
+
+    // A numbered capture keeps its lease through the scroll callback and N
+    // ready frames, even when no wall-clock time passes between draws.
+    let automation = crate::automation::StorybookAutomation::new();
+    let (response, mut result) = oneshot::channel();
+    let directory = tempfile::tempdir().unwrap();
+    cx.update(|window, cx| {
+        let app: &App = cx;
+        let story = gallery.read(app).active_story_snapshot(&app).unwrap();
+        schedule_story_capture(
+            1,
+            StoryScreenshotRequest {
+                output_path: Some(directory.path().join("third.png")),
+                ..Default::default()
+            },
+            story,
+            response,
+            automation.begin_operation().unwrap(),
+            frame_capture::CaptureFrame::new(3),
+            window,
+        );
+    });
+    for _ in 0..3 {
+        cx.update(|window, cx| {
+            window.render_frame(cx);
+            window.simulate_next_frame(cx);
+        });
+        assert!(matches!(
+            result.try_recv(),
+            Err(oneshot::error::TryRecvError::Empty)
+        ));
+        assert!(matches!(
+            automation.begin_operation(),
+            Err(StorybookAutomationError::AutomationBusy)
+        ));
+    }
+    cx.update(|window, cx| {
+        window.render_frame(cx);
+        window.simulate_next_frame(cx);
+    });
+    // A test window without an image backend reports CaptureUnavailable here.
+    assert!(result.try_recv().is_ok());
+    assert!(automation.begin_operation().is_ok());
 
     // Workbench edits restore preview dimensions and responsive resize handles.
     for viewport in [
@@ -488,16 +541,6 @@ fn exercise_capture_dimensions(app: &mut TestAppContext) {
     cx.update(|window, _| window.remove_window());
     drop(gallery);
     cx.run_until_parked();
-}
-
-// Keep Borrow out of the GPUI test macro's generated Rc::borrow scope.
-mod capture_layout {
-    #[gpui_kit::test]
-    fn capture_dimensions_override_preview_and_keep_chrome_outside_the_story(
-        app: &mut gpui_kit::TestAppContext,
-    ) {
-        super::exercise_capture_dimensions(app);
-    }
 }
 
 #[test]
@@ -591,13 +634,9 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
     draw(cx);
     assert!(
         cx.debug_bounds("workbench-viewport").is_some(),
-        "viewport selector should remain in the workbench header"
+        "viewport selector should render in the preview toolbar"
     );
-    assert_eq!(
-        cx.debug_bounds("workbench-background"),
-        None,
-        "canvas background selector should not render in the workbench"
-    );
+    assert!(cx.debug_bounds("gallery-background").is_some());
     let left_toggle_bounds = cx
         .debug_bounds("gallery-toggle-left-sidebar")
         .expect("left sidebar toggle should render in the title bar");
@@ -615,6 +654,33 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
         .expect("left sidebar should render")
         .size
         .width;
+    let bottom = cx
+        .debug_bounds("gallery-bottom-workbench")
+        .expect("default bottom dock");
+    assert!(bottom.top() >= cx.debug_bounds("story-canvas-stage").unwrap().bottom());
+    let handle = point(bottom.center().x, bottom.top());
+    cx.update(|window, cx| window.drag(handle, handle - point(px(0.), px(30.)), cx));
+    draw(cx);
+    let resized = cx.debug_bounds("gallery-bottom-workbench").unwrap();
+    assert!(resized.size.height > bottom.size.height);
+    click_toggle("gallery-docs", cx);
+    assert!(cx.debug_bounds("story-canvas").is_none());
+    assert!(cx.debug_bounds("gallery-bottom-workbench").is_none());
+    click_toggle("gallery-canvas", cx);
+    click_toggle("gallery-focus", cx);
+    assert!(cx.debug_bounds("gallery-left-sidebar").is_none());
+    assert!(cx.debug_bounds("gallery-bottom-workbench").is_none());
+    assert_canvas_centered_with_resize_gutter(cx);
+    click_toggle("gallery-focus", cx);
+    assert_eq!(
+        cx.debug_bounds("gallery-bottom-workbench")
+            .unwrap()
+            .size
+            .height,
+        resized.size.height
+    );
+    click_toggle("gallery-dock-workbench", cx);
+    assert!(cx.debug_bounds("gallery-bottom-workbench").is_none());
     let right_width = cx
         .debug_bounds("gallery-right-sidebar")
         .expect("right sidebar should render")
@@ -646,23 +712,7 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
         .debug_bounds("gallery-left-sidebar")
         .expect("left sidebar should render before resizing");
     let resize_start = point(left_bounds.right(), left_bounds.center().y);
-    cx.simulate_mouse_move(resize_start, None, Modifiers::none());
-    cx.simulate_mouse_down(resize_start, MouseButton::Left, Modifiers::none());
-    cx.simulate_mouse_move(
-        point(resize_start.x + px(5.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_move(
-        point(resize_start.x + px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_up(
-        point(resize_start.x + px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
+    cx.update(|window, cx| window.drag(resize_start, resize_start + point(px(30.), px(0.)), cx));
     draw(cx);
     let resized_left_width = cx
         .debug_bounds("gallery-left-sidebar")
@@ -676,23 +726,7 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
         .debug_bounds("gallery-right-sidebar")
         .expect("right sidebar should render before resizing");
     let resize_start = point(right_bounds.left(), right_bounds.center().y);
-    cx.simulate_mouse_move(resize_start, None, Modifiers::none());
-    cx.simulate_mouse_down(resize_start, MouseButton::Left, Modifiers::none());
-    cx.simulate_mouse_move(
-        point(resize_start.x - px(5.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_move(
-        point(resize_start.x - px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
-    cx.simulate_mouse_up(
-        point(resize_start.x - px(30.), resize_start.y),
-        MouseButton::Left,
-        Modifiers::none(),
-    );
+    cx.update(|window, cx| window.drag(resize_start, resize_start - point(px(30.), px(0.)), cx));
     draw(cx);
     let resized_right_width = cx
         .debug_bounds("gallery-right-sidebar")
@@ -701,6 +735,77 @@ fn sidebar_toggles_keep_responsive_canvas_centered_with_its_resize_gutter() {
         .width;
     assert!(resized_right_width > right_width);
     assert_canvas_centered_with_resize_gutter(cx);
+}
+
+#[gpui_kit::test]
+fn remote_navigation_reveals_a_story_after_an_empty_search(app: &mut TestAppContext) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let item = story("crate-ButtonStory", "ButtonStory", "Button", window, cx);
+        Gallery::new(vec![item], None, Some(automation.clone()), window, cx)
+    });
+    cx.update(|window, cx| {
+        let search = gallery.read(cx).search_input.clone();
+        search.update(cx, |input, cx| input.replace_all("no match", window, cx));
+    });
+    cx.run_until_parked();
+    assert!(automation.current_story().story.is_none());
+    cx.update(|window, cx| {
+        gallery.update(cx, |gallery, cx| {
+            let (response, mut result) = oneshot::channel();
+            gallery.handle_automation_command(
+                StorybookAutomationCommand::OpenStory {
+                    key: "crate-ButtonStory".into(),
+                    response,
+                    _operation: automation.begin_operation().unwrap(),
+                },
+                window,
+                cx,
+            );
+            assert_eq!(
+                result.try_recv().unwrap().unwrap().story.unwrap().title,
+                "Button"
+            );
+            assert_eq!(gallery.filtered_indices(cx), vec![0]);
+        })
+    });
+}
+
+#[gpui_kit::test]
+fn fixture_guard_is_replaced_before_a_new_setup(app: &mut TestAppContext) {
+    use std::{cell::Cell, rc::Rc};
+    struct Guard(Rc<Cell<usize>>);
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            self.0.set(self.0.get() - 1);
+        }
+    }
+    let live = Rc::new(Cell::new(0));
+    let setups = Rc::new(Cell::new(0));
+    app.update(|cx| {
+        gpui_kit::init(cx);
+        let live = live.clone();
+        let setups = setups.clone();
+        crate::storybook_window_ui::register_story_fixture(cx, move |_, _, _| {
+            assert_eq!(live.replace(1), 0);
+            setups.set(setups.get() + 1);
+            Guard(live.clone())
+        });
+    });
+    let window = app.add_window(|window, cx| {
+        let story = StoryContainer::panel::<ControlledStory>(window, cx);
+        Gallery::new(vec![story], None, None, window, cx)
+    });
+    window
+        .update(app, |gallery, window, cx| {
+            gallery.stories[0].update(cx, |story, cx| {
+                assert!(story.recreate_for_scenario(window, cx))
+            });
+        })
+        .unwrap();
+    assert_eq!(setups.get(), 2);
+    assert_eq!(live.get(), 1);
 }
 
 #[gpui_kit::test]
@@ -943,7 +1048,8 @@ async fn only_the_window_that_claims_the_default_controller_can_run_scenarios(
         .expect("second gallery should reject the claimed controller");
 }
 
-async fn exercise_gallery_backend(cx: &mut gpui_kit::TestAppContext) {
+#[gpui_kit::test]
+async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut TestAppContext) {
     use crate::automation::{SharedAutomationBackend, StorybookAutomation};
     let automation = StorybookAutomation::new();
     let automation_for_view = automation.clone();
@@ -1015,11 +1121,163 @@ async fn exercise_gallery_backend(cx: &mut gpui_kit::TestAppContext) {
     ));
 }
 
-// Keep `Borrow` out of the macro's scope: its generated `Rc::borrow` call
-// needs to resolve through `RefCell`.
-mod backend {
-    #[gpui_kit::test]
-    async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut gpui_kit::TestAppContext) {
-        super::exercise_gallery_backend(cx).await;
-    }
+#[gpui_kit::test]
+fn sidebar_search_opens_the_matching_variant_and_reveals_explicit_navigation(
+    app: &mut TestAppContext,
+) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let primary = story("crate-Primary", "Primary", "Button", window, cx);
+        let danger = story("crate-Danger", "Danger", "Button", window, cx);
+        danger.update(cx, |item, _| {
+            item.description = "Delete permanently".into();
+            item.set_tags(["Destructive"]);
+        });
+        let buttons = StoryContainer::variant_group("Button", vec![primary, danger], window, cx);
+        let other = story("crate-List", "List", "List", window, cx);
+        Gallery::new(
+            vec![buttons, other],
+            None,
+            Some(automation.clone()),
+            window,
+            cx,
+        )
+    });
+    let filter = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let input = gallery.read(cx).search_input.clone();
+            input.update(cx, |input, cx| {
+                input.replace_all(text.to_owned(), window, cx)
+            });
+        });
+        cx.run_until_parked();
+        gallery.read_with(cx, |gallery, cx| gallery.filtered_indices(cx))
+    };
+    let selected = || automation.current_story().story.unwrap().key;
+    assert_eq!(selected(), "crate-Primary");
+    assert_eq!(filter("#destr", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+    assert_eq!(filter("Button", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+    assert_eq!(filter("crate-PRIMARY", cx), [0]);
+    assert_eq!(selected(), "crate-Primary");
+    assert_eq!(filter("permanently", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+    assert_eq!(filter("", cx), [0, 1]);
+    assert_eq!(selected(), "crate-Danger");
+
+    // Back selects the other member of the *same* row, not another group.
+    assert_eq!(filter("#destr", cx), [0]);
+    cx.update(|window, cx| {
+        gallery.update(cx, |gallery, cx| gallery.command(-1, window, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(selected(), "crate-Primary");
+    gallery.read_with(cx, |gallery, cx| {
+        assert!(gallery.search_query(cx).is_empty());
+        assert_eq!(gallery.filtered_indices(cx), [0, 1]);
+    });
+    assert!(filter("not a story", cx).is_empty());
+    assert!(automation.current_story().story.is_none());
+    assert_eq!(filter("#destr", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+}
+
+#[gpui_kit::test]
+fn workspace_restores_the_same_story_when_earlier_entries_disappear(app: &mut TestAppContext) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let one = story("one", "One", "First", window, cx);
+        let two = story("two", "Two", "Second", window, cx);
+        Gallery::new(vec![one, two], None, Some(automation.clone()), window, cx)
+    });
+    cx.run_until_parked();
+    gallery.update(cx, |gallery, cx| {
+        gallery.workspace.history = ["removed", "one", "gone", "one", "two"]
+            .map(String::from)
+            .to_vec();
+        gallery.workspace.cursor = 3;
+        gallery.restore_workspace(cx);
+        assert_eq!(gallery.workspace.history, ["one", "two"]);
+        assert_eq!(gallery.workspace.cursor, 0);
+    });
+    cx.run_until_parked();
+    assert_eq!(automation.current_story().story.unwrap().key, "one");
+    cx.update(|window, cx| gallery.update(cx, |gallery, cx| gallery.command(1, window, cx)));
+    assert_eq!(automation.current_story().story.unwrap().key, "two");
+}
+
+#[gpui_kit::test]
+fn command_palette_handles_no_matches_and_enter_opens_the_stable_key(app: &mut TestAppContext) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let first = story("crate-Alpha", "Alpha", "Foo", window, cx);
+        let second = story("crate-Beta", "Beta", "Bar", window, cx);
+        Gallery::new(
+            vec![first, second],
+            None,
+            Some(automation.clone()),
+            window,
+            cx,
+        )
+    });
+    let query = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let input = gallery.read(cx).palette.input.clone();
+            input.update(cx, |input, cx| {
+                input.replace_all(text.to_owned(), window, cx)
+            });
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            _ = window.draw(cx);
+        });
+    };
+    cx.update(|window, cx| gallery.update(cx, |gallery, cx| gallery.command(0, window, cx)));
+    query("unmatched-query", cx);
+    assert!(cx.debug_bounds("command-palette-empty").is_some());
+    cx.simulate_keystrokes("enter");
+    assert_eq!(automation.current_story().story.unwrap().key, "crate-Alpha");
+    query("crate-Beta", cx);
+    assert!(cx.debug_bounds("command-palette-item-0").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!gallery.read_with(cx, |gallery, _| gallery.palette.open));
+    assert_eq!(automation.current_story().story.unwrap().key, "crate-Beta");
+    let run = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| gallery.update(cx, |gallery, cx| gallery.command(0, window, cx)));
+        query(text, cx);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    run("open docs", cx);
+    assert!(gallery.read_with(cx, |gallery, _| gallery.docs));
+    run("open canvas", cx);
+    assert!(!gallery.read_with(cx, |gallery, _| gallery.docs));
+    run("open inspect", cx);
+    gallery.read_with(cx, |gallery, cx| {
+        assert_eq!(
+            gallery.workbench.read(cx).selected_tab,
+            WorkbenchTab::Inspect
+        );
+        assert_eq!(
+            gallery.workspace.layout.as_ref().unwrap().tab,
+            r#""inspect""#
+        );
+    });
+    gallery.update(cx, |gallery, cx| {
+        let ui = crate::storybook_window_ui::StorybookWindowUi::new()
+            .with_panel("Diagnostics", |_, _, _| {
+                div().debug_selector(|| "diagnostics-panel".to_owned())
+            });
+        gallery.install_extensions(&ui, cx);
+    });
+    run("open diagnostics", cx);
+    cx.update(|window, cx| {
+        _ = window.draw(cx);
+    });
+    assert!(cx.debug_bounds("diagnostics-panel").is_some());
 }

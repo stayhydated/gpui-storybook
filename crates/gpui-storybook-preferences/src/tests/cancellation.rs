@@ -91,6 +91,8 @@ fn cancelled_admitted_mutations_keep_disk_and_cache_serialized() {
             }
             let mut next = saved_preferences();
             next.color_scheme = PreferredColorScheme::Dark;
+            next.workspace.favorites.insert("crate-ButtonStory".into());
+            next.workspace.history.push("crate-ButtonStory".into());
             let gate = BlockingGate::new().await;
             let mut mutation = Box::pin(async {
                 match operation {

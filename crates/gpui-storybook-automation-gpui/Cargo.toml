@@ -11,10 +11,12 @@ readme = "README.md"
 
 [features]
 capture = [ "dep:image" ]
+driver = [ "dep:gpui-kit", "gpui-kit/test-support" ]
 
 [dependencies]
 bon = { workspace = true }
 gpui = { workspace = true }
+gpui-kit = { optional = true, workspace = true }
 gpui-storybook-automation = { workspace = true }
 image = { optional = true, workspace = true }
 schemars = { workspace = true }

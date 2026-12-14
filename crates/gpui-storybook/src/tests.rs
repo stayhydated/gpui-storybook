@@ -61,10 +61,7 @@ fn test_options() -> StorybookOptions<TestLanguage> {
     )
 }
 
-fn unused_create_fn(
-    _: &mut ::gpui_kit::Window,
-    _: &mut ::gpui_kit::App,
-) -> ::gpui_kit::Entity<StoryContainer> {
+fn unused_create_fn() -> __registry::PreparedStory {
     unreachable!("story creation is not used in these tests");
 }
 
@@ -234,7 +231,7 @@ fn unsupported_toml_language_is_an_initialization_error() {
     ));
 }
 
-#[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+#[cfg(feature = "mcp")]
 #[test]
 fn capture_profile_is_deterministic_and_disables_storage() {
     let mut persistence = PersistenceMode::Persistent;
@@ -264,7 +261,7 @@ fn capture_profile_is_deterministic_and_disables_storage() {
     assert_eq!(overrides.language, Some(7));
 }
 
-#[cfg(all(feature = "mcp", any(target_os = "linux", target_os = "macos")))]
+#[cfg(feature = "mcp")]
 #[test]
 fn stdio_profile_is_deterministic_and_uses_temporary_storage() {
     let mut persistence = PersistenceMode::Persistent;

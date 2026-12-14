@@ -2,62 +2,46 @@
 
 ## Enable automation
 
-On Linux or macOS, forward the facade feature:
+On Linux, macOS or Windows, forward the facade feature:
 
 ```toml
 [features]
 mcp = ["gpui-storybook/mcp"]
 ```
 
-The `mcp` feature is unsupported on Windows and produces a compile-time error
-there. Set `GPUI_STORYBOOK_MCP_STDIO=1` to serve MCP over stdio. Route tracing
+Set `GPUI_STORYBOOK_MCP_STDIO=1` to serve MCP over stdio. Route tracing
 and diagnostic logs to standard error.
 
-Live Wayland window capture on GPUI Kit 1.0 uses two GPUI 0.3.0
-backend patches from the
-[`wayland-render-image` branch manifest](https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml).
-Copy both `[patch.crates-io]` entries into the application workspace root
-and commit its resolved `Cargo.lock`. Verify capture on that branch with
-`just wayland-capture-test`. Use the published GPUI headless renderer for
-portable captures.
+Align the workspace Kit revision with Storybook. Enable `driver` for Kit debug commands. Use
+`GPUI_KIT_DRIVER=stdin` separately from MCP stdio, or `socket:<path>` on
+Unix. `windows`, `find role:button`, and `click id:save` operate on the whole
+window. On custom elements use `.id("save").test_support()` before focus
+handlers and `.storybook_target()` for route-local MCP interaction. Unique
+ID and bounds matches include `observed` metadata.
 
-On Linux, install the [Fakeland CLI](https://github.com/zortax/fakeland) and
-Mesa's software drivers (`libgl1-mesa-dri` and `mesa-vulkan-drivers` on Debian
-or Ubuntu). The crates.io release of `gpui-storybook-launch` 0.10.0 uses
-Sway. Install the Fakeland launcher from the root of a current
-`stayhydated/gpui-storybook` checkout.
-
-```bash
-cargo install --locked --path crates/gpui-storybook-launch
-```
-
-Return to your application workspace and run stdio and startup-capture
-sessions through the launcher.
+For native Wayland window readback, use the [separate Wayland branch](https://github.com/stayhydated/gpui-storybook/tree/wayland-render-image)
+and its documented backend setup.
 
 ```bash
 GPUI_STORYBOOK_MCP_STDIO=1 \
-gpui-storybook-launch -- cargo run -p my-app-storybook --features mcp
+cargo run -p my-app-storybook --features mcp
 ```
 
-The launcher starts a private Fakeland display with floating windows and the
-Pixman renderer. It waits for readiness, preserves MCP stdio, and stops Fakeland
-when the child exits. Set `GPUI_STORYBOOK_FAKELAND` for a custom executable.
-The launch-env tool emits this launcher command on
-Linux. On macOS, it emits Cargo directly and GPUI's native image renderer owns
-capture.
+Use `gpui_storybook::run_storybook` so Linux stdio and startup PNG sessions
+use the offscreen WGPU gallery. Set `GPUI_STORYBOOK_HEADLESS=1` to use an
+offscreen gallery on any desktop, or `0` for native windows. Native Wayland
+does not provide window readback. Native Windows uses DirectX and macOS uses Metal.
 
 ### Verify raw stdio with the upstream example
 
 From a checkout of `stayhydated/gpui-storybook`, use the explicit story example
-for an end-to-end check. On Linux, run it through the launcher:
+for an end-to-end check:
 
 ```bash
 GPUI_STORYBOOK_MCP_STDIO=1 \
 GPUI_STORYBOOK_MCP_ALLOW_INTERACTION=1 \
-gpui-storybook-launch -- cargo run -p gpui-storybook-example-story --features mcp
+cargo run -p gpui-storybook-example-story --features mcp
 ```
-
-On macOS, omit `gpui-storybook-launch --` and run Cargo directly.
 
 The stable route
 `gpui-storybook-example-story-InteractionStory` is an inert fixture with a
@@ -112,6 +96,21 @@ application host is explicitly stopped.
 ## MCP tools
 
 - `storybook_list_stories`
+- `storybook_affected` (interaction capability; `changed_files` plus reverse
+  dependencies from the offline locked Cargo graph)
+- `storybook_compare` (interaction capability; `expected_path`, `actual_path`,
+  optional new `diff_path`, `tolerance`, `max_different_pixels`; check `passed`)
+- `storybook_workshop` (interaction capability; `request.action` is `debug`,
+  `step`, `resume`, `stop`, `status`, `check_keyboard`, `start_recording`,
+  `stop_recording`, `read_recording` or `replay_recording`)
+- `storybook_watch` (interaction capability; pass `after` and `timeout_ms`
+  for bounded subscriptions; rediscover state on `missed`)
+- `storybook_read_docs` (optional `story_key`, `tag`, `query`, `changed_files`;
+  matches source and declared dependencies, without navigation)
+- `storybook_inspect_story` (interaction capability; rendered `sections`,
+  fixture `events` and observed Kit accessibility findings)
+- `storybook_run_suite` (interaction capability; optional `story_keys`, one
+  lease; check `failed` and `results` even when transport succeeds)
 - `storybook_get_story`
 - `storybook_current_story`
 - `storybook_open_story`
@@ -128,9 +127,19 @@ application host is explicitly stopped.
 - `storybook_list_interaction_targets` (interaction capability)
 - `storybook_click_target` (interaction capability)
 - `storybook_run_scenario` (interaction capability)
-- `storybook_run_steps` (interaction capability)
+- `storybook_record_scenario` (interaction and `video`): supply root `story_key`,
+  `scenario_key`, `.mp4` `output_path`, `frames` (1–3600) and `fps` (1–120).
+  The portable exporter needs ffmpeg with libx264 and a headless renderer.
+- `storybook_run_steps` (interaction capability; optional `presentation` and
+  exact semantic `postconditions` before capture)
 
 Use advertised typed fields. Width and height are optional only as a pair.
+Empty suites return an error. The `gpui-storybook-cli` binary takes
+`--host PATH`, with `list`, `docs`, `affected`, `inspect`, `test`, `run`,
+`capture`, `compare`, `review`, `record`, `record-inputs` and `replay`.
+`--artifacts DIR` enables failure bundles. The standard Linux automation host
+defaults to offscreen WGPU. Use the separate Wayland branch for native
+window readback.
 Control operations use tagged `ControlValue` objects shared with the UI:
 
 ```json
@@ -159,7 +168,7 @@ gallery chrome remains mounted for layout, while the returned PNG is
 cropped to the story canvas and excludes that chrome. Live and startup captures
 wait up to five seconds for the requested canvas dimensions to fit the visible
 story pane; a layout that cannot fit returns `capture_unavailable`.
-Changing the workbench viewport or background restores its preview sizing.
+Changing the Canvas viewport or background restores its preview sizing.
 The launch-env tool accepts the same named presets when dimensions are omitted.
 Treat the returned `pixel_width` and `pixel_height` as authoritative; viewport
 text rendered by a
@@ -190,7 +199,8 @@ element ID and derives a readable label; use
 `storybook_run_steps` accepts an optional `story_key`, controls, paired rendered-pixel
 dimensions or viewport, a required non-empty step list, and an optional final
 capture. Step types are `focus_next`, `focus_previous`, `blur`, `keystrokes`,
-`text`, `dispatch_action`, `click_target`, `pointer_move`, `pointer_click`, `scroll`,
+`text`, `dispatch_action`, `click_target`, `pointer_move`, `pointer_click`,
+`pointer_drag` (driver hosts; `from` and `to` points), `scroll`,
 `wait_for_value`, and `wait_frames`. Supplying a `story_key` focuses the
 selected story's focus handle before the first step.
 
@@ -243,25 +253,23 @@ substory suffix from its `Substory` enum, string section title, or custom
 Launch an MCP-enabled binary with:
 
 ```bash
-WGPU_CAPTURE_ROUTE=my-app-storybook-ButtonStory \
-WGPU_CAPTURE_PATH=target/storybook-captures/button.png \
+FRAME_CAPTURE_ROUTE=my-app-storybook-ButtonStory \
+FRAME_CAPTURE_PATH=target/storybook-captures/button.png \
 cargo run -p my-app-storybook --features mcp
 ```
 
 Optional variables:
 
-- `WGPU_CAPTURE_WIDTH` and `WGPU_CAPTURE_HEIGHT`: positive paired values;
-- `WGPU_CAPTURE_FRAME`: positive one-based frame gate.
+- `FRAME_CAPTURE_WIDTH` and `FRAME_CAPTURE_HEIGHT`: positive paired values;
+- `FRAME_CAPTURE_FRAME`: positive one-based count of rendered, layout-ready frames.
 
 Capture startup disables persistence and forces light appearance, the
 `Default Light` theme, and the typed fallback language. Stdio-only startup
 uses the same presentation with temporary storage.
 `storybook_capture_launch_env` returns an `env` map and a `command` array. Merge
 every `env` entry into the child process environment before executing
-`command`. On Linux, the command invokes the installed launcher, which creates
-a private Wayland runtime, waits for Fakeland, and then runs Cargo. On
-macOS, it invokes Cargo directly. It does not inline the capture or MCP
-variables.
+`command`. All platforms launch Cargo directly. A startup PNG takes priority
+over MCP stdio and exits once the image is written.
 
 Captures exclude gallery chrome. A substory route crops to its section.
 Paired dimensions target the story region rather than collapsing the complete
@@ -299,22 +307,21 @@ named language matrix axis must have a case configurator. Allow the typed
 configuration error to fail the case instead of recording a misleading label.
 
 Build deterministic matrices from route, viewport, canvas background, theme,
-language, and named control axes. Keep baseline policy explicit: use `Check`
-in verification, and expose `Update` only through a deliberate acceptance
-workflow. Supply a `BaselineStore` for either policy and keep check outputs
+language, and named control axes. Use `runner.check_baselines(&store, tolerance)`
+for verification and reserve `runner.update_baselines(&store)` for deliberate
+acceptance. Reuse the resulting `BaselineRun` for `capture` and `run_matrix`.
+Check `MatrixReport::passed` even if the call succeeds. Keep check outputs
 separate from accepted PNGs. With the `performance` feature, require enough
 native GPUI profiler samples before enforcing draw or dirty-to-present p95
 and maximum budgets.
 `PerformanceBudget` duration setters saturate at `u64::MAX` nanoseconds.
 
-In the pinned `gpui` 0.3.0 stack, `current_headless_renderer` returns a
-Metal renderer on macOS and a Wgpu renderer on Linux, so runner captures run on
-both. Windows gets `Ok(None)`; its DirectX renderer reaches `render_to_image`
-only through a real window, outside the runner's headless context. Linux
-Wayland application captures use the pinned GPUI 0.3.0 backends and
-a private Fakeland display. The `mcp` feature supports Linux and macOS. The
-`wayland-render-image` branch verifies application capture at desktop, tablet,
-mobile, and custom sizes.
+Portable capture uses Metal on macOS and WGPU on Linux and Windows.
+With `video`, call `runner.record(key).scenario(name).output(path).run()`
+to encode a root scenario in one fresh context. Keep scenario declarations
+independent of app initialization: the recorder resolves the viewport and
+initial controls before opening the window. Include setup and assertions in
+the frame budget.
 Treat renderer, fonts, assets, and CI hardware as part of the baseline or timing
 environment; keep platform-specific accepted output where rasterization differs.
 

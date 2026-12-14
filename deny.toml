@@ -8,7 +8,6 @@ allow-git = [
   "https://github.com/stayhydated/shared",
   "https://github.com/stayhydated/gpui-storybook",
   "https://github.com/stayhydated/component-shape",
-  "https://github.com/stayhydated/gpui-es-fluent",
 ]
 unknown-git = "deny"
 unknown-registry = "deny"

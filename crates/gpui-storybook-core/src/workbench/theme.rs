@@ -6,24 +6,42 @@ impl StoryWorkbench {
         let rows = self.theme_draft.rows().unwrap_or_default();
         let base_theme_name = self.theme_draft.base_theme_name().to_owned();
 
+        let wide = self.layout == WorkbenchLayout::Wide;
+        let gallery = self.layout != WorkbenchLayout::Standalone;
         let header = v_flex()
+            .when(wide, |this| this.flex_row().items_center())
             .debug_selector(|| "workbench-theme-sticky-header".to_owned())
             .flex_shrink_0()
-            .p_4()
-            .pb_3()
-            .gap_3()
+            .px_4()
+            .py_2()
+            .gap_2()
+            .border_b_1()
+            .border_color(cx.theme().border)
             .bg(cx.theme().background)
+            .when(wide || !gallery, |this| {
+                this.child(
+                    v_flex()
+                        .flex_shrink_0()
+                        .gap_1()
+                        .text_sm()
+                        .child("Session theme draft")
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(cx.theme().muted_foreground)
+                                .child(base_theme_name),
+                        ),
+                )
+            })
             .child(
-                v_flex().gap_1().child("Session theme draft").child(
-                    div()
-                        .text_xs()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(base_theme_name),
-                ),
+                div()
+                    .min_w_0()
+                    .when(wide, |this| this.flex_1().px_4())
+                    .child(Input::new(&self.theme_search).small().cleanable(true)),
             )
-            .child(Input::new(&self.theme_search).small().cleanable(true))
             .child(
                 h_flex()
+                    .flex_shrink_0()
                     .gap_2()
                     .child(
                         Button::new("theme-export")

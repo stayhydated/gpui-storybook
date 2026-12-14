@@ -1,11 +1,10 @@
 use super::*;
 use gpui_kit::Modifiers;
+use gpui_kit::test::TestWindowExt as _;
 
 fn draw(cx: &mut VisualTestContext) {
     cx.run_until_parked();
-    cx.update(|window, cx| {
-        _ = window.draw(cx);
-    });
+    cx.update(|window, cx| window.render_frame(cx));
 }
 
 fn open_workbench(

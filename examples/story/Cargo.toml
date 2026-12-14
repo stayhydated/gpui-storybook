@@ -21,15 +21,17 @@ path = "examples/demo.rs"
 
 [features]
 default = [  ]
+driver = [ "gpui-storybook/driver" ]
 inspector = [ "gpui-storybook/inspector" ]
 mcp = [ "gpui-storybook/mcp" ]
 performance = [ "gpui-storybook/performance" ]
+video = [ "gpui-storybook/video", "gpui-storybook-test/video" ]
 
 [dependencies]
 es-fluent = { workspace = true }
 es-fluent-manager-embedded = { workspace = true }
-gpui-kit = { workspace = true }
 gpui-es-fluent = { workspace = true }
+gpui-kit = { workspace = true }
 gpui_platform = { workspace = true }
 gpui-storybook = { workspace = true }
 iso-types = { workspace = true }
@@ -48,11 +50,11 @@ wasm-bindgen = { workspace = true }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 gpui-storybook-test = { workspace = true }
+image = { workspace = true }
 tempfile = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-gpui-storybook-launch = { workspace = true }
-image = { workspace = true }
+gpui-storybook-launch = { path = "../../crates/gpui-storybook-launch" }
 
 [build-dependencies]
 es-fluent-build = { workspace = true }

@@ -19,7 +19,49 @@ pub fn interaction_targets(
 ) -> Result<Vec<StoryInteractionTargetSnapshot>, InteractionTargetLookupError> {
     let regions =
         existing_regions(window, cx).ok_or(InteractionTargetLookupError::RouteNotRendered)?;
-    regions.targets(route_id)
+    let targets = regions.targets(route_id)?;
+    #[cfg(feature = "driver")]
+    let targets = observe_targets(window, &regions, route_id, targets);
+    Ok(targets)
+}
+
+// Only enrich explicit route-local targets. A global Kit selector must never
+// promote gallery chrome (or a sibling substory) to an automation target.
+#[cfg(feature = "driver")]
+fn observe_targets(
+    window: &Window,
+    regions: &RenderedRegions,
+    route_id: &str,
+    mut targets: Vec<StoryInteractionTargetSnapshot>,
+) -> Vec<StoryInteractionTargetSnapshot> {
+    use gpui_storybook_automation::StoryTargetObservation;
+    let observations = gpui_kit::base::test_support::snapshots(window);
+    let registry = regions.0.borrow();
+    for target in &mut targets {
+        let bounds = registry.interaction_targets[route_id][&target.key].bounds;
+        let mut matches = observations.iter().filter(|element| {
+            element.bounds() == bounds
+                && element
+                    .path()
+                    .last()
+                    .is_some_and(|id| id.to_string() == target.key)
+        });
+        if let Some(element) = matches.next()
+            && matches.next().is_none()
+        {
+            target.observed = Some(StoryTargetObservation {
+                role: element.role().map(|role| format!("{role:?}")),
+                label: element.label().map(str::to_owned),
+                visible: element.visible(),
+                disabled: element.disabled(),
+                focused: element.try_focused().ok().flatten(),
+                checked: element.checked(),
+                selected: element.selected(),
+                expanded: element.expanded(),
+            });
+        }
+    }
+    targets
 }
 
 impl RenderedRegions {
@@ -48,6 +90,7 @@ impl RenderedRegions {
             .map(|(key, target)| StoryInteractionTargetSnapshot {
                 key: key.clone(),
                 label: target.label.clone(),
+                observed: None,
                 bounds: StoryInteractionTargetBounds {
                     x: f32::from(target.bounds.origin.x - route_origin.x),
                     y: f32::from(target.bounds.origin.y - route_origin.y),

@@ -17,13 +17,16 @@ ignored = [ "gpui", "gpui_platform", "gpui_platform_linux" ]
 
 [features]
 capture = [
+  "dep:frame-capture-routes",
   "gpui-storybook-automation-gpui/capture",
   "dep:gpui_platform",
   "dep:gpui_platform_linux",
   "dep:image",
+  "dep:tempfile",
   "gpui-kit/test-support",
   "gpui_platform/test-support",
 ]
+driver = [ "gpui-kit/driver", "gpui-storybook-automation-gpui/driver" ]
 inspector = [ "gpui-kit/inspector" ]
 performance = [ "dep:gpui", "gpui/profiler" ]
 
@@ -34,6 +37,8 @@ derive_more = { features = [ "as_ref", "display", "from" ], workspace = true }
 es-fluent = { workspace = true }
 es-fluent-manager-core = { workspace = true }
 es-fluent-manager-embedded = { workspace = true }
+frame-capture = { workspace = true }
+frame-capture-routes = { optional = true, workspace = true }
 gpui = { optional = true, workspace = true }
 gpui-es-fluent = { workspace = true }
 gpui-kit = { workspace = true }
@@ -48,11 +53,14 @@ rust-embed = { features = [ "include-exclude", "interpolate-folder-path" ], work
 schemars = { workspace = true }
 serde = { features = [ "derive" ], workspace = true }
 serde_json = { workspace = true }
+strum.workspace = true
+tempfile = { optional = true, workspace = true }
 thiserror = { workspace = true }
 tokio = { features = [ "sync" ], workspace = true }
 tracing = { workspace = true }
 unic-langid = { features = [ "serde" ], workspace = true }
 url = { workspace = true }
+web-time.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # GPUI 0.3.0's platform test feature does not enable the Linux backend's hook.
@@ -70,7 +78,6 @@ es-fluent-build = { workspace = true }
 [dev-dependencies]
 gpui-kit = { features = [ "test-support" ], workspace = true }
 read-fonts = { workspace = true }
-strum.workspace = true
 tempfile.workspace = true
 tokio = { features = [ "rt" ], workspace = true }
 

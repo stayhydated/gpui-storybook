@@ -12,7 +12,7 @@ use i18n::Languages;
 pub enum StorySection {
     CustomSections = 8,
     Tables = 7,
-    Buttons = 6,
+    Buttons = 1,
     Grouped = 5,
     Automation = 4,
 }
@@ -79,9 +79,39 @@ pub fn launch_storybook(app_cx: &mut App) {
                 app_cx.activate(true);
 
                 gpui_storybook::create_storybook_window(
-                    &format!("{} - Stories", env!("CARGO_PKG_NAME")),
+                    env!("CARGO_PKG_NAME"),
                     move |window, cx| {
                         let stories = gpui_storybook::generate_stories(window, cx);
+                        for story in &stories {
+                            if story.read(cx).story_name_label() == Some("ButtonStory") {
+                                story.update(cx, |item, _| {
+                                    item.set_tags(["input", "buttons"]);
+                                    item.show_control_when(
+                                        "density",
+                                        "compact",
+                                        gpui_storybook::ControlValue::Boolean(false),
+                                    );
+                                    item.set_example_code(
+                                        r#"Button::new("save").primary().label("Save")"#,
+                                    );
+                                    item.set_dependencies(
+                                        [
+                                            "variants",
+                                            "groups",
+                                            "loading_disabled",
+                                            "custom_state",
+                                            "actions",
+                                            "density",
+                                        ]
+                                        .map(|file| {
+                                            format!(
+                                                "examples/story/src/stories/button_story/{file}.rs"
+                                            )
+                                        }),
+                                    );
+                                });
+                            }
+                        }
                         assert!(
                             !stories.is_empty(),
                             "story example Storybook requires linked stories"
@@ -116,6 +146,18 @@ mod tests {
                 .map(|entry| entry.key.as_str())
                 .collect::<Vec<_>>();
         story_keys.sort_unstable();
+        #[cfg(any(feature = "mcp", feature = "video"))]
+        {
+            let catalog = gpui_storybook::static_capture_catalog().unwrap();
+            assert_eq!(
+                catalog
+                    .routes()
+                    .iter()
+                    .map(|route| route.id())
+                    .collect::<Vec<_>>(),
+                story_keys,
+            );
+        }
 
         assert_eq!(
             story_keys,

@@ -16,7 +16,8 @@ in `rust-toolchain.toml` for local validation.
 | `crates/gpui-storybook-core` | Runtime integration: gallery, workbench, story containers, preferences UI, and automation |
 | `crates/gpui-storybook-macros` | Public macro syntax and generated registrations, controls, and substory keys |
 | `crates/gpui-storybook-toml` | Public configuration schema, loading, and filters |
-| `crates/gpui-storybook-mcp` | Linux/macOS MCP tools, stdio serving, and capture launch helpers |
+| `crates/gpui-storybook-mcp` | Linux/macOS/Windows MCP tools, stdio serving, and capture launch helpers |
+| `crates/gpui-storybook-cli` | Standalone desktop MCP client, visual reports and CI exit status |
 | `crates/gpui-storybook-launch` | Standalone Linux command that owns the headless Fakeland lifecycle |
 | `crates/gpui-storybook-test` | Public test integration: fresh story contexts, captures, matrices, baselines, and frame budgets |
 | `crates/gpui-storybook-preferences` | Internal typed persistence, system detection, and preference resolution |
@@ -78,20 +79,20 @@ outputs are not independent editing surfaces.
 
 ## Validate capture backends
 
-The `master` branch uses published GPUI packages. Keep the backend patches
-and Wayland startup-capture regression on `wayland-render-image`. On that
-branch, `just wayland-capture-test` captures the button story at desktop,
-tablet, mobile, and custom sizes on a private Wayland display. It decodes the
-PNGs and verifies dimensions, rendered content, and exclusion of workbench
-controls. It requires Fakeland and a working Wgpu adapter.
+Master uses published GPUI packages. Keep the two official GPUI 0.3 backend
+patches and the startup-capture regression on `wayland-render-image`. The
+patches follow a single [source-only revision](https://github.com/stayhydated/gpui-storybook/tree/deps/gpui-0.3-wayland).
+Do not patch `gpui` or `gpui_platform`: applications and GPUI Kit must share
+registry types. Copy both patch entries into consumer workspace roots (Cargo
+does not inherit dependency patches) and update the lockfile when changing a
+pin.
 
-The `wayland-render-image` branch's root `[patch.crates-io]` pins
-`gpui_platform_linux` and `gpui_renderer_wgpu` to one patched GPUI 0.3.0
-revision. Keep the same registry `gpui` and `gpui_platform` as GPUI Kit.
-Keep the documented GPUI family in `book/src/automation.md` aligned and commit
-the updated `Cargo.lock` when changing a pin. Consumer applications apply these patches in their own
-workspace root for Wayland window capture; Cargo patches are not inherited from
-dependencies. Portable runner capture uses the published headless renderers.
+`just wayland-capture-test` forces a native window in a private Fakeland
+session. It validates a story PNG at desktop, tablet, mobile, and custom
+sizes, including the rendered content and exclusion of gallery chrome.
+Keep this separate from the real Workshop smoke, which uses an offscreen
+gallery and both MCP and the Kit driver. Run both on hosted Linux; a
+portable render is not a substitute for native Wayland readback.
 
 ## Validate the changed surface
 

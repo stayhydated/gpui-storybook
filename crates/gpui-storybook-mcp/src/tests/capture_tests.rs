@@ -29,7 +29,7 @@ fn capture_output_schema_accepts_runtime_snapshot_shape() {
 }
 
 #[test]
-fn capture_launch_env_returns_wgpu_env_and_command() {
+fn capture_launch_env_returns_frame_capture_env_and_command() {
     let automation = StorybookAutomation::with_stories(Vec::new());
     let server = server(automation).expect("server should build");
 
@@ -50,33 +50,16 @@ fn capture_launch_env_returns_wgpu_env_and_command() {
         tool_call_structured_content(&result).expect("tool should return structured content");
 
     assert_eq!(
-        structured["env"]["WGPU_CAPTURE_ROUTE"],
+        structured["env"]["FRAME_CAPTURE_ROUTE"],
         "gpui-storybook-example-story-ButtonStory"
     );
     assert_eq!(
-        structured["env"]["WGPU_CAPTURE_PATH"],
+        structured["env"]["FRAME_CAPTURE_PATH"],
         "target/storybook-captures/button.png"
     );
-    assert_eq!(structured["env"]["WGPU_CAPTURE_WIDTH"], "900");
-    assert_eq!(structured["env"]["WGPU_CAPTURE_HEIGHT"], "700");
+    assert_eq!(structured["env"]["FRAME_CAPTURE_WIDTH"], "900");
+    assert_eq!(structured["env"]["FRAME_CAPTURE_HEIGHT"], "700");
     assert_eq!(structured["env"][STDIO_ENV_VAR], "1");
-    #[cfg(target_os = "linux")]
-    assert_eq!(
-        structured["command"],
-        json!([
-            "gpui-storybook-launch",
-            "--",
-            "cargo",
-            "run",
-            "-p",
-            "gpui-storybook-example-story",
-            "--features",
-            "mcp",
-            "--bin",
-            "story"
-        ])
-    );
-    #[cfg(target_os = "macos")]
     assert_eq!(
         structured["command"],
         json!([
@@ -93,56 +76,33 @@ fn capture_launch_env_returns_wgpu_env_and_command() {
 }
 
 #[test]
-fn platform_launch_commands_wrap_only_linux() {
-    let cargo_args = [
-        "run".to_string(),
-        "--features".to_string(),
-        "mcp".to_string(),
-    ];
-
-    assert_eq!(
-        cargo_launch_command_for(&["gpui-storybook-launch", "--", "cargo"], &cargo_args),
-        [
-            "gpui-storybook-launch",
-            "--",
-            "cargo",
-            "run",
-            "--features",
-            "mcp",
-        ]
-    );
-    assert_eq!(
-        cargo_launch_command_for(&["cargo"], &cargo_args),
-        ["cargo", "run", "--features", "mcp"]
-    );
-}
-
-#[test]
-fn read_capture_session_reads_wgpu_env() {
+fn read_capture_session_reads_frame_capture_env() {
     let _lock = ENV_LOCK.lock().expect("env lock should not be poisoned");
     let _env = EnvGuard::set(&[
         (
-            "WGPU_CAPTURE_ROUTE",
+            "FRAME_CAPTURE_ROUTE",
             "gpui-storybook-example-story-ButtonStory",
         ),
-        ("WGPU_CAPTURE_PATH", "target/storybook-captures/button.png"),
-        ("WGPU_CAPTURE_WIDTH", "900"),
-        ("WGPU_CAPTURE_HEIGHT", "700"),
+        ("FRAME_CAPTURE_PATH", "target/storybook-captures/button.png"),
+        ("FRAME_CAPTURE_WIDTH", "900"),
+        ("FRAME_CAPTURE_HEIGHT", "700"),
+        ("FRAME_CAPTURE_FRAME", "17"),
     ]);
 
-    let session = read_capture_session("fallback-story").unwrap();
-    let capture = session.capture.expect("capture config should be read");
+    let session = read_frame_capture_session("fallback-story").unwrap();
+    let capture = session.capture().expect("capture config should be read");
 
     assert_eq!(
-        session.story_key,
+        session.route().as_str(),
         "gpui-storybook-example-story-ButtonStory"
     );
     assert_eq!(
-        capture.path,
+        capture.path(),
         PathBuf::from("target/storybook-captures/button.png")
     );
-    assert_eq!(capture.size.width, 900);
-    assert_eq!(capture.size.height, 700);
+    assert_eq!(capture.size().width(), 900);
+    assert_eq!(capture.size().height(), 700);
+    assert_eq!(capture.frame().get(), 17);
 }
 
 #[test]
@@ -205,7 +165,7 @@ fn stdio_flag_requires_the_explicit_enabled_value() {
 #[test]
 fn capture_request_uses_the_frame_capture_route_and_path_contract() {
     let _lock = ENV_LOCK.lock().expect("env lock should not be poisoned");
-    let capture_env = storybook_capture_env();
+    let capture_env = frame_capture::CaptureEnv::frame_capture();
     let route_var = capture_env.route_var().to_owned();
     let path_var = capture_env.path_var().to_owned();
     let _unset = EnvGuard::remove(&[&route_var, &path_var]);
@@ -242,23 +202,18 @@ fn capture_catalog_exposes_route_metadata_only() {
 fn capture_session_defaults_without_capture_environment() {
     let _lock = ENV_LOCK.lock().expect("env lock should not be poisoned");
     let _env = EnvGuard::remove(&[
-        "WGPU_CAPTURE_ROUTE",
-        "WGPU_CAPTURE_PATH",
-        "WGPU_CAPTURE_FRAME",
-        "WGPU_CAPTURE_WIDTH",
-        "WGPU_CAPTURE_HEIGHT",
+        "FRAME_CAPTURE_ROUTE",
+        "FRAME_CAPTURE_PATH",
+        "FRAME_CAPTURE_FRAME",
+        "FRAME_CAPTURE_WIDTH",
+        "FRAME_CAPTURE_HEIGHT",
     ]);
 
-    let session = read_capture_session("fallback-story").expect("fallback should be valid");
-    assert_eq!(
-        session,
-        StorybookCaptureSession {
-            story_key: "fallback-story".to_string(),
-            capture: None,
-        }
-    );
+    let session = read_frame_capture_session("fallback-story").expect("fallback should be valid");
+    assert_eq!(session.route().as_str(), "fallback-story");
+    assert!(!session.is_capture());
 
-    let error = read_capture_session("").expect_err("blank fallback route should fail");
+    let error = read_frame_capture_session("").expect_err("blank fallback route should fail");
     assert!(matches!(
         error,
         StorybookMcpError::InvalidDefaultStoryKey { key, .. } if key.is_empty()
@@ -282,15 +237,9 @@ fn capture_launch_env_supports_minimal_non_stdio_commands() {
     .expect("minimal launch environment should build");
 
     assert_eq!(launch.cargo_args, vec!["run"]);
-    #[cfg(target_os = "linux")]
-    assert_eq!(
-        launch.command,
-        vec!["gpui-storybook-launch", "--", "cargo", "run",]
-    );
-    #[cfg(target_os = "macos")]
     assert_eq!(launch.command, vec!["cargo", "run"]);
     assert!(!launch.env.contains_key(STDIO_ENV_VAR));
-    assert_eq!(launch.env["WGPU_CAPTURE_ROUTE"], "example-ButtonStory");
+    assert_eq!(launch.env["FRAME_CAPTURE_ROUTE"], "example-ButtonStory");
 
     let mobile = build_capture_launch_env(CaptureLaunchEnvInput {
         story_key: "example-ButtonStory".to_string(),
@@ -305,26 +254,21 @@ fn capture_launch_env_supports_minimal_non_stdio_commands() {
         stdio: Some(false),
     })
     .expect("mobile viewport should build");
-    assert_eq!(mobile.env["WGPU_CAPTURE_WIDTH"], "390");
-    assert_eq!(mobile.env["WGPU_CAPTURE_HEIGHT"], "844");
+    assert_eq!(mobile.env["FRAME_CAPTURE_WIDTH"], "390");
+    assert_eq!(mobile.env["FRAME_CAPTURE_HEIGHT"], "844");
 }
 
 #[test]
-fn capture_session_thread_reports_missing_live_host() {
+fn capture_session_reports_missing_live_host() {
     let automation = StorybookAutomation::with_stories(vec![sample_story()]);
-    let handle = start_capture_session(
+    let job = run_capture_session(
         automation,
-        StorybookCaptureSession {
-            story_key: "example-ButtonStory".to_string(),
-            capture: None,
-        },
+        CaptureSession::new(CaptureRouteId::new("example-ButtonStory").unwrap(), None),
         false,
-    )
-    .expect("capture session thread should start");
-
-    let error = handle
-        .join()
-        .expect("capture session thread should not panic")
+    );
+    let error = tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(job)
         .expect_err("a detached automation host should fail");
     assert!(matches!(
         error,
@@ -335,26 +279,62 @@ fn capture_session_thread_reports_missing_live_host() {
 #[test]
 fn capture_session_from_env_handles_absent_and_late_story_registration() {
     let _lock = ENV_LOCK.lock().expect("env lock should not be poisoned");
-    let _clean = EnvGuard::remove(&["WGPU_CAPTURE_ROUTE", "WGPU_CAPTURE_PATH"]);
-    assert!(
-        start_capture_session_from_env(StorybookAutomation::new())
-            .expect("absent capture env should not fail")
-            .is_none()
-    );
+    let _clean = EnvGuard::remove(&["FRAME_CAPTURE_ROUTE", "FRAME_CAPTURE_PATH"]);
+    assert!(capture_job_from_env(StorybookAutomation::new()).is_none());
 
-    let _route = EnvGuard::set(&[("WGPU_CAPTURE_ROUTE", "example-ButtonStory")]);
-    let automation = StorybookAutomation::new();
-    let handle = start_capture_session_from_env(automation.clone())
-        .expect("capture waiter should start")
-        .expect("capture route should request a session");
+    let _route = EnvGuard::set(&[("FRAME_CAPTURE_ROUTE", "example-ButtonStory")]);
+    let automation = StorybookAutomation::with_stories(Vec::new());
+    let job =
+        capture_job_from_env(automation.clone()).expect("capture route should request a session");
+    drop(_route);
     automation.set_stories(vec![sample_story()]);
 
-    let error = handle
-        .join()
-        .expect("capture waiter should not panic")
+    let error = tokio::runtime::Runtime::new()
+        .unwrap()
+        .block_on(job)
         .expect_err("a detached automation host should fail");
     assert!(matches!(
         error,
         StorybookMcpError::Automation(StorybookAutomationError::NoLiveHost)
     ));
+}
+
+#[test]
+fn legacy_startup_environment_remains_compatible_with_frame_capture() {
+    let _lock = ENV_LOCK.lock().expect("env lock should not be poisoned");
+    let _unset = EnvGuard::remove(&[
+        "FRAME_CAPTURE_ROUTE",
+        "FRAME_CAPTURE_PATH",
+        "FRAME_CAPTURE_FRAME",
+        "FRAME_CAPTURE_WIDTH",
+        "FRAME_CAPTURE_HEIGHT",
+    ]);
+    let _legacy = EnvGuard::set(&[
+        ("WGPU_CAPTURE_ROUTE", "legacy-story"),
+        ("WGPU_CAPTURE_PATH", "target/legacy.png"),
+        ("WGPU_CAPTURE_WIDTH", "900"),
+        ("WGPU_CAPTURE_HEIGHT", "700"),
+        ("WGPU_CAPTURE_FRAME", "5"),
+    ]);
+    assert!(startup_png_requested());
+    let session = read_capture_session("fallback").unwrap();
+    assert_eq!(session.story_key, "legacy-story");
+    let capture = session.capture.unwrap();
+    assert_eq!(capture.path, PathBuf::from("target/legacy.png"));
+    assert_eq!(capture.frame, 5);
+    assert_eq!(
+        capture.size,
+        StoryDefaultSize {
+            width: 900,
+            height: 700
+        }
+    );
+
+    let _modern = EnvGuard::set(&[("FRAME_CAPTURE_ROUTE", "modern-story")]);
+    let session = read_frame_capture_session("fallback").unwrap();
+    assert_eq!(session.route().as_str(), "modern-story");
+    assert!(
+        !startup_png_requested(),
+        "do not mix legacy and modern capture variables"
+    );
 }

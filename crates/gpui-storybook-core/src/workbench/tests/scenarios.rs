@@ -1,4 +1,5 @@
 use super::*;
+use gpui_kit::test::TestWindowExt as _;
 
 #[test]
 fn scenario_progress_reports_only_completed_steps() {
@@ -165,10 +166,7 @@ fn scenario_reset_toolbar_stays_visible_recreates_the_story_and_clears_the_resul
         "scenario rows should move beneath the fixed toolbar: before={run:?}, after={run_after:?}"
     );
 
-    let reset = visual_cx
-        .debug_bounds("workbench-scenarios-reset")
-        .expect("scenario toolbar Reset button should remain visible");
-    visual_cx.simulate_click(reset.center(), gpui_kit::Modifiers::none());
+    visual_cx.update(|window, cx| window.click("reset-scenario-story", cx));
     visual_cx.run_until_parked();
     visual_cx.update(|window, cx| {
         _ = window.draw(cx);

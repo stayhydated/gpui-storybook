@@ -16,8 +16,8 @@ the application owns a lower-level runtime or tooling integration. Preserve its
 error handling, localization, section naming, and feature forwarding.
 
 Keep the story-bearing library linked from the binary so inventory
-registrations are retained. Build native applications with
-`gpui_kit::application()` and the facade's embedded assets. Create a stable,
+registrations are retained. Launch desktop applications with
+`gpui_storybook::run_storybook` and the facade's embedded assets. Create a stable,
 binary-specific `ConsumerId`, call `gpui_storybook::init`, await readiness, and
 then open the window.
 
@@ -51,9 +51,8 @@ then open the window.
 - Keep reusable flows in `Story::scenarios()` or the component derive's
   `scenarios` expression. Every run recreates the story; never resume or
   automatically retry a partial input sequence.
-- Forward `inspector`, `performance`, and `mcp` only when needed by the
-  requested integration. MCP supports Linux and macOS; Linux sessions use
-  `gpui-storybook-launch`, and macOS sessions launch directly through Cargo.
+- Forward `inspector`, `performance`, `driver`, `video`, and `mcp` as needed.
+  MCP supports Linux, macOS and Windows. Launch Cargo directly on each.
 - Send MCP logs to standard error and retain its automation handle for the host
   lifetime. Generic remote input requires
   `GPUI_STORYBOOK_MCP_ALLOW_INTERACTION=1` and can invoke application effects.

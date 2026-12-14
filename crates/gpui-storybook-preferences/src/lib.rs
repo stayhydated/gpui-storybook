@@ -38,7 +38,7 @@ pub use value::{
     ConsumerId, ConsumerIdError, LanguageTag, LanguageTagError, MAX_CONSUMER_ID_LEN,
     MAX_LANGUAGE_TAG_LEN, MAX_THEME_ID_LEN, PreferenceRecord, PreferredColorScheme,
     PreferredLanguage, PreferredLanguageMode, PreferredScrollbar, StorybookPreferences, ThemeId,
-    ThemeIdError,
+    ThemeIdError, WorkspaceLayout, WorkspacePreferences,
 };
 
 #[cfg(test)]

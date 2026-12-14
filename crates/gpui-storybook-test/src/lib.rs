@@ -8,6 +8,12 @@
 mod baseline;
 mod matrix;
 mod performance;
+#[cfg(feature = "video")]
+mod video;
+#[cfg(feature = "video")]
+pub use gpui_storybook_core::automation::{StoryRecordingRequest, StoryRecordingSnapshot};
+#[cfg(feature = "video")]
+pub use video::Recording;
 
 pub use baseline::{
     BaselineError, BaselinePolicy, BaselineReport, BaselineStatus, BaselineStore, BaselineTolerance,
@@ -38,7 +44,6 @@ use gpui_storybook_core::{
 use image::RgbaImage;
 use serde::{Deserialize, Serialize};
 use std::{
-    cell::RefCell,
     collections::BTreeMap,
     fmt,
     path::{Path, PathBuf},
@@ -175,6 +180,22 @@ impl Default for RunnerConfig {
 }
 
 impl RunnerConfig {
+    /// Create the render platform without initializing the gallery or story hooks.
+    /// Both the live offscreen host and isolated cases use this renderer factory.
+    pub fn headless_context(&self) -> HeadlessAppContext {
+        let text_system: Arc<dyn PlatformTextSystem> =
+            Arc::new(gpui_wgpu::CosmicTextSystem::new(&self.font_fallback));
+        HeadlessAppContext::with_platform(
+            text_system,
+            self.asset_source.clone(),
+            // GPUI's Windows factory returns None. Use WGPU with its own sprite atlas.
+            #[cfg(windows)]
+            || Ok(Some(Box::new(gpui_wgpu::WgpuHeadlessRenderer::new()?))),
+            #[cfg(not(windows))]
+            gpui_platform::current_headless_renderer,
+        )
+    }
+
     /// Sets the font fallback used by the real text shaper.
     pub fn font_fallback(mut self, font_fallback: impl Into<String>) -> Self {
         self.font_fallback = font_fallback.into();
@@ -227,7 +248,7 @@ pub use discovery::{
 pub use error::StorybookTestError;
 pub use portable::PortableStory;
 pub use report::CaptureReport;
-pub use runner::HeadlessStoryRunner;
+pub use runner::{BaselineRun, HeadlessStoryRunner};
 use support::*;
 
 #[cfg(test)]

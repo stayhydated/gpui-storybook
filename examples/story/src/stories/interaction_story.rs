@@ -6,8 +6,8 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     Action, App, AppContext as _, Context, Entity, Focusable, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription, Window,
-    div, px,
+    ParentElement as _, Render, StatefulInteractiveElement as _, Styled as _, Subscription,
+    TestSupportExt as _, Window, div, px,
 };
 use gpui_storybook::{
     ControlValue, StoryInteractionPostcondition, StoryInteractionStep, StoryModifiers,
@@ -114,7 +114,23 @@ impl gpui_storybook::Story for InteractionStory {
                         "fixture-state",
                         serde_json::json!("scenario-complete"),
                     )
-                    .json_pointer("/status"),
+                        .json_pointer("/status"),
+                ),
+            StoryScenario::new("mobile-click", "Click on mobile")
+                .viewport(gpui_storybook::StoryViewportPreset::Mobile)
+                .control("prefix", ControlValue::Text("mobile".into()))
+                .step(StoryScenarioStep::new(
+                    "Click the compact target",
+                    StoryInteractionStep::ClickTarget {
+                        target_key: "pointer-target".into(),
+                        button: StoryMouseButton::Left,
+                        click_count: 1,
+                        modifiers: StoryModifiers::default(),
+                    },
+                ))
+                .postcondition(
+                    StoryInteractionPostcondition::new("fixture-state", serde_json::json!(1))
+                        .json_pointer("/clicks"),
                 ),
         ]
     }
@@ -177,6 +193,7 @@ impl Render for InteractionStory {
 
         v_flex()
             .id("interaction-automation-fixture")
+            .test_support()
             .track_focus(&self.action_scope_focus_handle)
             .w_full()
             .max_w(px(720.0))
@@ -186,11 +203,18 @@ impl Render for InteractionStory {
                 cx.notify();
             }))
             .child("Deterministic in-process interaction target")
-            .child(Input::new(&self.input))
-            .child(Select::new(&self.select).placeholder("Choose a fixture value"))
+            .child(Input::new(&self.input).id("fixture-input"))
+            .child(
+                Select::new(&self.select)
+                    .id("fixture-select")
+                    .placeholder("Choose a fixture value"),
+            )
             .child(
                 div()
                     .id("pointer-target")
+                    .test_support()
+                    .role(gpui_kit::Role::Button)
+                    .aria_label("Pointer target")
                     .w_full()
                     .h(px(96.0))
                     .flex()
@@ -210,6 +234,12 @@ impl Render for InteractionStory {
                     }))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.clicks += 1;
+                        gpui_storybook::record_story_event(
+                            "pointer-target",
+                            serde_json::json!({"clicks":this.clicks}),
+                            window,
+                            cx,
+                        );
                         this.status = "pressed".to_owned();
                         let this = cx.entity().downgrade();
                         window.on_next_frame(move |_, cx| {

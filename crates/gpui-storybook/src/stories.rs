@@ -94,7 +94,7 @@ pub fn generate_stories(
                 resolved.entry.crate_name
             );
 
-            let container = (resolved.entry.create_fn)(window, cx);
+            let container = resolved.entry.prepare().create(window, cx);
             container.update(cx, |c, _| {
                 c.group = resolved.group.clone().map(Into::into);
                 c.section = resolved.section.clone().map(Into::into);

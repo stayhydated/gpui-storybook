@@ -6,9 +6,8 @@
 registrations, aimed at integration tests and CI jobs that need isolated
 captures, visual baselines, capture matrices, or frame budgets.
 
-Requires Rust 1.100 or newer and GPUI Kit 1.0. Headless image capture uses a
-working Wgpu adapter on Linux or the Metal renderer on macOS; the pinned GPUI
-stack provides no Windows headless renderer.
+Requires Rust 1.100 or newer and GPUI Kit 1.0.0. Headless
+image capture uses a WGPU adapter on Linux and Windows or Metal on macOS.
 
 ## Overview
 
@@ -20,11 +19,16 @@ through `RunnerConfig`.
 
 Rendered regions and semantic registrations belong to each app/window context.
 Fresh contexts and frames isolate identical route keys across matrix cases.
+Scenario recordings resolve the selected key before initialization. Fixed and
+responsive scenarios each initialize one app, and the case configurator sees
+the declared viewport, background and controls before activation.
 
-`BaselinePolicy::Check` verifies accepted output, while
-`BaselinePolicy::Update` makes baseline acceptance explicit. Both require a
-`BaselineStore`. Checks keep actual and accepted PNGs separate. Updates stage
-the replacement even when the output path names the accepted PNG.
+Use `runner.check_baselines(&store, tolerance)` for verification and
+`runner.update_baselines(&store)` for explicit acceptance. Both return a
+`BaselineRun` that requires a `BaselineStore` at compile time. Call
+`capture(request)` or `run_matrix(&matrix)` on the run. Checks keep actual
+and accepted PNGs separate. Updates stage the replacement even when the
+output path names the accepted PNG.
 
 The optional `performance` feature records GPUI profiler samples for draw and
 dirty-to-present budgets.
@@ -41,6 +45,7 @@ The default feature set enables `capture`.
 | --- | --- | --- |
 | `capture` | Yes | Enables the core image-capture backend used by portable captures. |
 | `performance` | No | Enables `gpui/profiler` for frame samples and performance budgets. |
+| `video` | No | Streams `runner.record(key).scenario(name).output(path).run()` to ffmpeg with libx264. |
 
 ## Example
 
@@ -65,8 +70,8 @@ fn main() -> Result<(), StorybookTestError> {
 ```
 
 Give each control set a unique name. Matrix expansion rejects duplicate case
-IDs before rendering. `HeadlessStoryRunner::run_matrix` executes the expanded
-cases with a fresh application context per case. The [maintained capture
+IDs before rendering. Check `MatrixReport::passed` after each run because
+case failures are part of the report. The [maintained capture
 test][example] supplies Storybook assets and a registered story to produce
 and verify a PNG.
 
