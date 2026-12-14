@@ -22,7 +22,8 @@ sessions support Linux, macOS and Windows.
 - Step through a scenario, run the suite, review callback history and compare
   PNGs. Add native tools and panels with `StorybookWindowUi`.
 - Record manual inputs as Rust scenarios, save named previews and search
-  recent stories and favorites with the command palette.
+  recent stories, favorites, and panels with the command palette. Paste a copied
+  story key to jump to the exact variant.
 - Dock the workbench below or beside the story to edit typed controls, inspect
   scoped actions, switch themes, and run scenarios with bounded semantic readiness.
 - Drive live desktop sessions through MCP, or exercise isolated stories

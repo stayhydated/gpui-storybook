@@ -18,9 +18,11 @@ supports Linux, macOS and Windows.
   a `StorybookWindow`.
 - Browse **Canvas** and **Docs** views and edit the active story in a resizable
   workbench below or to the right of the preview.
-- Filter by tag, share preview presets, debug tests, and register native
-  tools and panels with `StorybookWindowUi`. Use `record_story_event` to show
-  callback arguments in Actions.
+- Find variants by label, key, or tag. Paste a story key into the command
+  palette to open the exact member, or search for a workbench panel.
+- Share preview presets, debug tests, and register native tools and panels
+  with `StorybookWindowUi`. Use `record_story_event` to show callback arguments
+  in Actions.
 - Register shared canvas decorators and fixture guards during `story_init`.
   Favorites, recent routes, named presets and layout use the consumer's
   preference repository. The Scenarios recorder exports Rust and replays

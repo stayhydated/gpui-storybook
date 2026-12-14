@@ -106,7 +106,6 @@ impl Gallery {
             .transpose()?;
         self.active_index = Some(index);
         self.docs = false;
-        self.reveal_selection(window, cx);
         self.workbench_state.update(cx, |state, cx| {
             story.read(cx).scroll_to_origin();
             state.set_active_story(Some(story), cx);
@@ -118,6 +117,7 @@ impl Gallery {
             state.set_background(preset.presentation.background, cx);
             state.apply_controls(&preset.controls, cx)
         })?;
+        self.reveal_selection(window, cx);
         self.confirm_active_story(cx);
         window.refresh();
         Ok(())

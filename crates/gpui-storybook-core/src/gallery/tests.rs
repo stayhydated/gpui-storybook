@@ -1120,3 +1120,164 @@ async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut TestAppContext) 
         Err(StorybookAutomationError::ControlOperationFailed { .. })
     ));
 }
+
+#[gpui_kit::test]
+fn sidebar_search_opens_the_matching_variant_and_reveals_explicit_navigation(
+    app: &mut TestAppContext,
+) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let primary = story("crate-Primary", "Primary", "Button", window, cx);
+        let danger = story("crate-Danger", "Danger", "Button", window, cx);
+        danger.update(cx, |item, _| {
+            item.description = "Delete permanently".into();
+            item.set_tags(["Destructive"]);
+        });
+        let buttons = StoryContainer::variant_group("Button", vec![primary, danger], window, cx);
+        let other = story("crate-List", "List", "List", window, cx);
+        Gallery::new(
+            vec![buttons, other],
+            None,
+            Some(automation.clone()),
+            window,
+            cx,
+        )
+    });
+    let filter = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let input = gallery.read(cx).search_input.clone();
+            input.update(cx, |input, cx| {
+                input.replace_all(text.to_owned(), window, cx)
+            });
+        });
+        cx.run_until_parked();
+        gallery.read_with(cx, |gallery, cx| gallery.filtered_indices(cx))
+    };
+    let selected = || automation.current_story().story.unwrap().key;
+    assert_eq!(selected(), "crate-Primary");
+    assert_eq!(filter("#destr", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+    assert_eq!(filter("Button", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+    assert_eq!(filter("crate-PRIMARY", cx), [0]);
+    assert_eq!(selected(), "crate-Primary");
+    assert_eq!(filter("permanently", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+    assert_eq!(filter("", cx), [0, 1]);
+    assert_eq!(selected(), "crate-Danger");
+
+    // Back selects the other member of the *same* row, not another group.
+    assert_eq!(filter("#destr", cx), [0]);
+    cx.update(|window, cx| {
+        gallery.update(cx, |gallery, cx| gallery.command(-1, window, cx));
+    });
+    cx.run_until_parked();
+    assert_eq!(selected(), "crate-Primary");
+    gallery.read_with(cx, |gallery, cx| {
+        assert!(gallery.search_query(cx).is_empty());
+        assert_eq!(gallery.filtered_indices(cx), [0, 1]);
+    });
+    assert!(filter("not a story", cx).is_empty());
+    assert!(automation.current_story().story.is_none());
+    assert_eq!(filter("#destr", cx), [0]);
+    assert_eq!(selected(), "crate-Danger");
+}
+
+#[gpui_kit::test]
+fn workspace_restores_the_same_story_when_earlier_entries_disappear(app: &mut TestAppContext) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let one = story("one", "One", "First", window, cx);
+        let two = story("two", "Two", "Second", window, cx);
+        Gallery::new(vec![one, two], None, Some(automation.clone()), window, cx)
+    });
+    cx.run_until_parked();
+    gallery.update(cx, |gallery, cx| {
+        gallery.workspace.history = ["removed", "one", "gone", "one", "two"]
+            .map(String::from)
+            .to_vec();
+        gallery.workspace.cursor = 3;
+        gallery.restore_workspace(cx);
+        assert_eq!(gallery.workspace.history, ["one", "two"]);
+        assert_eq!(gallery.workspace.cursor, 0);
+    });
+    cx.run_until_parked();
+    assert_eq!(automation.current_story().story.unwrap().key, "one");
+    cx.update(|window, cx| gallery.update(cx, |gallery, cx| gallery.command(1, window, cx)));
+    assert_eq!(automation.current_story().story.unwrap().key, "two");
+}
+
+#[gpui_kit::test]
+fn command_palette_handles_no_matches_and_enter_opens_the_stable_key(app: &mut TestAppContext) {
+    app.update(gpui_kit::init);
+    let automation = crate::automation::StorybookAutomation::new();
+    let (gallery, cx) = app.add_window_view(|window, cx| {
+        let first = story("crate-Alpha", "Alpha", "Foo", window, cx);
+        let second = story("crate-Beta", "Beta", "Bar", window, cx);
+        Gallery::new(
+            vec![first, second],
+            None,
+            Some(automation.clone()),
+            window,
+            cx,
+        )
+    });
+    let query = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| {
+            let input = gallery.read(cx).palette.input.clone();
+            input.update(cx, |input, cx| {
+                input.replace_all(text.to_owned(), window, cx)
+            });
+        });
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            _ = window.draw(cx);
+        });
+    };
+    cx.update(|window, cx| gallery.update(cx, |gallery, cx| gallery.command(0, window, cx)));
+    query("unmatched-query", cx);
+    assert!(cx.debug_bounds("command-palette-empty").is_some());
+    cx.simulate_keystrokes("enter");
+    assert_eq!(automation.current_story().story.unwrap().key, "crate-Alpha");
+    query("crate-Beta", cx);
+    assert!(cx.debug_bounds("command-palette-item-0").is_some());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert!(!gallery.read_with(cx, |gallery, _| gallery.palette.open));
+    assert_eq!(automation.current_story().story.unwrap().key, "crate-Beta");
+    let run = |text: &str, cx: &mut VisualTestContext| {
+        cx.update(|window, cx| gallery.update(cx, |gallery, cx| gallery.command(0, window, cx)));
+        query(text, cx);
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+    };
+    run("open docs", cx);
+    assert!(gallery.read_with(cx, |gallery, _| gallery.docs));
+    run("open canvas", cx);
+    assert!(!gallery.read_with(cx, |gallery, _| gallery.docs));
+    run("open inspect", cx);
+    gallery.read_with(cx, |gallery, cx| {
+        assert_eq!(
+            gallery.workbench.read(cx).selected_tab,
+            WorkbenchTab::Inspect
+        );
+        assert_eq!(
+            gallery.workspace.layout.as_ref().unwrap().tab,
+            r#""inspect""#
+        );
+    });
+    gallery.update(cx, |gallery, cx| {
+        let ui = crate::storybook_window_ui::StorybookWindowUi::new()
+            .with_panel("Diagnostics", |_, _, _| {
+                div().debug_selector(|| "diagnostics-panel".to_owned())
+            });
+        gallery.install_extensions(&ui, cx);
+    });
+    run("open diagnostics", cx);
+    cx.update(|window, cx| {
+        _ = window.draw(cx);
+    });
+    assert!(cx.debug_bounds("diagnostics-panel").is_some());
+}

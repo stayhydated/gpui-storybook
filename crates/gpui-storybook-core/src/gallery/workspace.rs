@@ -25,7 +25,7 @@ impl Palette {
 enum Choice {
     Story(String),
     Tab(WorkbenchTab),
-    Docs,
+    SwitchView,
     Favorite,
     Focus,
     Tests,
@@ -88,11 +88,24 @@ impl Gallery {
             }
         }
         let keys = self.keys(cx);
-        self.workspace.history.retain(|key| keys.contains_key(key));
-        self.workspace.cursor = self
-            .workspace
-            .cursor
-            .min(self.workspace.history.len().saturating_sub(1));
+        // Rebase the cursor along with the history when a story was removed
+        // or disabled. A raw index would jump into the forward history.
+        let cursor = self.workspace.cursor;
+        self.workspace.cursor = 0;
+        for (index, key) in std::mem::take(&mut self.workspace.history)
+            .into_iter()
+            .enumerate()
+        {
+            if !keys.contains_key(&key) {
+                continue;
+            }
+            if self.workspace.history.last() != Some(&key) {
+                self.workspace.history.push(key);
+            }
+            if index <= cursor {
+                self.workspace.cursor = self.workspace.history.len() - 1;
+            }
+        }
         if let Some(key) = self.workspace.history.get(self.workspace.cursor).cloned() {
             self.select_key(&key, cx);
         }
@@ -176,14 +189,13 @@ impl Gallery {
             } else {
                 window.focus(&self.preview_focus, cx);
             }
-        } else {
-            let index = self.workspace.cursor.saturating_add_signed(dir as isize);
-            if let Some(key) = self.workspace.history.get(index).cloned() {
-                self.workspace.cursor = index;
-                self.select_key(&key, cx);
-                self.reveal_selection(window, cx);
-                self.persist(cx);
-            }
+        } else if let Some(index) = self.workspace.cursor.checked_add_signed(dir as isize)
+            && let Some(key) = self.workspace.history.get(index).cloned()
+        {
+            self.workspace.cursor = index;
+            self.select_key(&key, cx);
+            self.reveal_selection(window, cx);
+            self.persist(cx);
         }
         cx.notify();
     }
@@ -275,26 +287,56 @@ impl Gallery {
                 choices.push((label, Choice::Story(key.clone())));
             }
         }
-        choices.extend([
-            ("Toggle favorite".into(), Choice::Favorite),
-            ("Toggle focus mode".into(), Choice::Focus),
-            ("Open docs".into(), Choice::Docs),
-            ("Run all tests".into(), Choice::Tests),
-        ]);
+        if self.current_key(cx).is_some() {
+            choices.push(("Toggle favorite".into(), Choice::Favorite));
+        }
+        choices.push(("Toggle focus mode".into(), Choice::Focus));
+        if self.workbench_state.read(cx).active_story().is_some() {
+            let label = if self.docs {
+                "Open canvas"
+            } else {
+                "Open docs"
+            };
+            choices.push((label.into(), Choice::SwitchView));
+        }
+        let panel = self.workbench.read(cx);
+        if self.automation.is_some() && !panel.is_running() {
+            choices.push(("Run all tests".into(), Choice::Tests));
+        }
         for tab in [
             WorkbenchTab::Controls,
             WorkbenchTab::Scenarios,
             WorkbenchTab::Theme,
             WorkbenchTab::Actions,
             WorkbenchTab::Inspect,
+            #[cfg(feature = "capture")]
+            WorkbenchTab::Visual,
+            #[cfg(feature = "performance")]
+            WorkbenchTab::Performance,
         ] {
             choices.push((format!("Open {tab:?}"), Choice::Tab(tab)));
         }
+        for (index, (name, _)) in panel.panels.iter().enumerate() {
+            choices.push((
+                format!("Open {name}"),
+                Choice::Tab(WorkbenchTab::Extension(index)),
+            ));
+        }
         if !q.is_empty() {
-            choices.retain(|(label, _)| score(&label.to_lowercase(), &q).is_some());
-            choices.sort_by_cached_key(|(label, _)| {
-                std::cmp::Reverse(score(&label.to_lowercase(), &q))
-            });
+            let rank = |(label, choice): &(String, Choice)| {
+                let label_score = score(&label.to_lowercase(), &q);
+                if let Choice::Story(key) = choice {
+                    let key = key.to_lowercase();
+                    if key == q {
+                        return Some(i32::MAX);
+                    }
+                    label_score.max(score(&key, &q))
+                } else {
+                    label_score
+                }
+            };
+            choices.sort_by_cached_key(|entry| std::cmp::Reverse(rank(entry)));
+            choices.truncate(choices.partition_point(|entry| rank(entry).is_some()));
         }
         choices
     }
@@ -308,7 +350,7 @@ impl Gallery {
                 self.reveal_selection(window, cx);
             },
             Choice::Favorite => self.favorite(cx),
-            Choice::Docs => self.docs = true,
+            Choice::SwitchView => self.docs = !self.docs,
             Choice::Focus => self.focus_mode = !self.focus_mode,
             Choice::Tests | Choice::Tab(_) => {
                 self.docs = false;
@@ -317,6 +359,7 @@ impl Gallery {
                 self.workbench.update(cx, |panel, cx| {
                     if let Choice::Tab(tab) = choice {
                         panel.selected_tab = *tab;
+                        cx.emit(gpui_kit::component::dock::PanelEvent::LayoutChanged);
                         cx.notify();
                     } else {
                         panel.run_all(window, cx);
@@ -402,11 +445,24 @@ impl Gallery {
                                 ),
                         )
                     })
+                    .when(!naming && choices.is_empty(), |this| {
+                        this.child(
+                            div()
+                                .px_2()
+                                .py_3()
+                                .text_sm()
+                                .debug_selector(|| "command-palette-empty".to_owned())
+                                .text_color(cx.theme().muted_foreground)
+                                .child("No matching stories or commands"),
+                        )
+                    })
                     .when(!naming, |this| {
                         this.children(choices.into_iter().enumerate().skip(start).take(9).map(
                             |(i, (label, choice))| {
                                 div()
                                     .id(("command", i))
+                                    .debug_selector(move || format!("command-palette-item-{i}"))
+                                    .truncate()
                                     .px_2()
                                     .py_1()
                                     .rounded_md()

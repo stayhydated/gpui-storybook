@@ -75,7 +75,7 @@ impl Gallery {
     pub(super) fn sync_workbench_active(&self, cx: &mut App) {
         let story = self
             .active_index
-            .and_then(|index| self.stories.get(index))
+            .and_then(|index| self.matching_story(index, &self.search_query(cx), cx))
             .cloned();
         self.workbench_state.update(cx, |state, cx| {
             state.set_active_story(story, cx);
@@ -106,9 +106,9 @@ impl Gallery {
     }
 
     pub(super) fn reveal_selection(&self, window: &mut Window, cx: &mut App) {
-        if let Some(index) = self.active_index
+        if self.active_index.is_some()
             && !self.search_input.read(cx).value().is_empty()
-            && !self.filtered_indices(cx).contains(&index)
+            && !self.selection_matches_filter(cx)
         {
             self.search_input
                 .update(cx, |input, cx| input.set_value("", window, cx));

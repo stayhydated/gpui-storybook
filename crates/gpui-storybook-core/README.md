@@ -21,6 +21,8 @@ Visual compares PNGs in memory or explicitly approves a persistent baseline.
 With `driver`, Inspect also reviews visible Kit widgets and traces focus order.
 The workspace saves favorites, navigation, panel layout, named presets and
 recent run summaries through the existing preference queue.
+Sidebar search opens the matching variant of a grouped story. The command
+palette finds exact story keys, built-in tabs, and application panels.
 Each registered story prepares its scenario declarations before constructing
 the view, so the portable recorder can size the first window correctly.
 

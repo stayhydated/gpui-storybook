@@ -34,7 +34,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Searchable gallery with a centered story canvas and a resizable workbench
 /// docked below the preview or on its right.
-/// Selection activates the exact story member, including fresh scenario instances.
+/// Search by title, group, section, variant label, registration key or tag.
+/// Selection activates the matching story member, including fresh scenario
+/// instances. Explicit navigation clears a filter that hides the new selection.
 pub struct Gallery {
     stories: Vec<Entity<StoryContainer>>,
     active_index: Option<usize>,
@@ -191,18 +193,21 @@ impl Gallery {
                 if !matches!(event, InputEvent::Change) {
                     return;
                 }
-                let matches = this.filtered_indices(cx);
-                if !this
-                    .active_index
-                    .is_some_and(|index| matches.contains(&index))
-                {
-                    this.active_index = matches.first().copied();
+                if !this.selection_matches_filter(cx) {
+                    let matches = this.filtered_indices(cx);
+                    if !this.active_index.is_some_and(|i| matches.contains(&i)) {
+                        this.active_index = matches.first().copied();
+                    }
                     this.sync_workbench_active(cx);
                     this.confirm_active_story(cx);
                 }
                 cx.notify();
             }),
             cx.observe_in(&workbench_state, window, |this, state, window, cx| {
+                if this.activated_story != state.read(cx).active_story() {
+                    // A manual change in the Variant selector can also leave the filter.
+                    this.reveal_selection(window, cx);
+                }
                 this.sync_story_activation(window, cx);
                 this.remember_selection(cx);
                 if let Some(automation) = &this.automation {

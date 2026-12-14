@@ -30,33 +30,76 @@ impl Gallery {
         }
     }
 
-    pub(super) fn filtered_indices(&self, cx: &App) -> Vec<usize> {
-        let query = self.search_input.read(cx).value().trim().to_lowercase();
-        self.stories
-            .iter()
-            .enumerate()
-            .filter_map(|(index, story)| {
-                let story = story.read(cx);
-                if let Some(tag) = query.strip_prefix('#') {
-                    let matches = |item: &StoryContainer| {
-                        item.gallery_tags()
-                            .iter()
-                            .any(|t| t.to_lowercase().starts_with(tag))
-                    };
-                    return (matches(story)
-                        || story.variants.iter().any(|member| matches(member.read(cx))))
-                    .then_some(index);
+    pub(super) fn search_query(&self, cx: &App) -> String {
+        self.search_input.read(cx).value().trim().to_lowercase()
+    }
+
+    // The sidebar has one row per group. A match on the group allows any
+    // member; a match on a member must actually open that member's canvas.
+    pub(super) fn matching_story<'a>(
+        &'a self,
+        index: usize,
+        query: &str,
+        cx: &'a App,
+    ) -> Option<&'a Entity<StoryContainer>> {
+        let root = self.stories.get(index)?;
+        if query.is_empty() {
+            return Some(root);
+        }
+        let matches = |item: &StoryContainer| {
+            if let Some(tag) = query.strip_prefix('#') {
+                return item
+                    .gallery_tags()
+                    .iter()
+                    .any(|t| t.to_lowercase().starts_with(tag));
+            }
+            item.display_title(cx).to_lowercase().contains(query)
+                || [
+                    item.group.as_deref(),
+                    item.section.as_deref(),
+                    item.story_key_label(),
+                    item.story_name_label(),
+                ]
+                .into_iter()
+                .flatten()
+                .any(|label| label.to_lowercase().contains(query))
+                || (item.variant_group.is_some()
+                    && item.variant_label(cx).to_lowercase().contains(query))
+        };
+        let group = root.read(cx);
+        if matches(group) {
+            return Some(root);
+        }
+        let active = self.workbench_state.read(cx).active_story();
+        let mut first = None;
+        for member in &group.variants {
+            if matches(member.read(cx)) {
+                if active.as_ref() == Some(member) {
+                    return Some(member);
                 }
-                (query.is_empty()
-                    || story.display_title(cx).to_lowercase().contains(&query)
-                    || story
-                        .group
-                        .iter()
-                        .chain(story.section.iter())
-                        .any(|name| name.to_lowercase().contains(&query)))
-                .then_some(index)
-            })
+                first.get_or_insert(member);
+            }
+        }
+        first
+    }
+
+    pub(super) fn filtered_indices(&self, cx: &App) -> Vec<usize> {
+        let query = self.search_query(cx);
+        (0..self.stories.len())
+            .filter(|&index| self.matching_story(index, &query, cx).is_some())
             .collect()
+    }
+
+    pub(super) fn selection_matches_filter(&self, cx: &App) -> bool {
+        let Some(index) = self.active_index else {
+            return false;
+        };
+        let selected = self.workbench_state.read(cx);
+        self.matching_story(index, &self.search_query(cx), cx)
+            .is_some_and(|item| {
+                selected.active_group().as_ref() == Some(item)
+                    || selected.active_story().as_ref() == Some(item)
+            })
     }
 
     pub(crate) fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -218,7 +261,8 @@ impl Gallery {
             .collect::<BTreeSet<_>>()
             .len()
             > 1;
-        let searching = !self.search_input.read(cx).value().is_empty();
+        let query = self.search_query(cx);
+        let searching = !query.is_empty();
         let blue = super::accent(cx);
         let bookmark = if cx.theme().mode.is_dark() {
             rgb(0x58d2c6)
@@ -244,7 +288,16 @@ impl Gallery {
                         } else {
                             IconName::Layers
                         };
-                        SidebarMenuItem::new(data.display_title(cx))
+                        let mut title = data.display_title(cx);
+                        if searching
+                            && !data.variants.is_empty()
+                            && let Some(member) = self.matching_story(index, &query, cx)
+                            && *member != self.stories[index]
+                        {
+                            title.push_str(" / ");
+                            title.push_str(&member.read(cx).variant_label(cx));
+                        }
+                        SidebarMenuItem::new(title)
                             .id(("story", index))
                             .icon(Icon::new(icon).size(px(15.)).text_color(if active {
                                 blue

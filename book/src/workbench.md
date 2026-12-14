@@ -6,7 +6,12 @@ actions without rebuilding the application.
 Grouped stories expose a **Variant** select so edits target one concrete
 variant.
 
-Press `/` to find a story by title, group, or section. Switch between **Canvas**
+Press `/` to find a story by title, group, section, registration key, or variant
+label. When a search or tag matches only some variants, the sidebar opens a
+matching member and shows its label. Clearing search keeps that member selected.
+Choosing another member explicitly clears an incompatible filter.
+
+Switch between **Canvas**
 for the live preview and **Docs** for the story description, registered controls,
 scenarios, and source location when available. Use the copy button in either
 view to copy the story key.
@@ -21,8 +26,12 @@ it when no override is supplied.
 
 Press `Ctrl+K` (`Cmd+K` on macOS) for fuzzy story and command search. Star the
 current member to prioritize it. Recent stories follow favorites. Use the arrow
-keys and Enter to choose a result and Escape to close. `Alt+Left` and
-`Alt+Right` move through navigation history outside text inputs.
+keys and Enter to choose a result and Escape to close. Paste a copied story
+key to put that exact registration first. Type `Open` to switch between Docs
+and Canvas or find workbench tabs, including enabled Visual, Performance,
+and application panels. `Alt+Left` and
+`Alt+Right` move through navigation history outside text inputs. Restoring a
+workspace skips registrations that are no longer available.
 
 The workbench opens below the canvas. Drag the divider to resize it. The title
 bar buttons toggle navigation and the workbench, and switch the dock to the
