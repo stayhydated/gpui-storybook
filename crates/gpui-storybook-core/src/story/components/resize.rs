@@ -1,6 +1,19 @@
 use super::*;
 
 impl StoryContainer {
+    pub(crate) fn canvas_size(&self) -> Option<Size<Pixels>> {
+        self.canvas_bounds.map(|bounds| bounds.size)
+    }
+
+    pub(crate) fn canvas_bounds(&self) -> Option<Bounds<Pixels>> {
+        self.canvas_bounds
+    }
+
+    pub(crate) fn scroll_to_origin(&self) {
+        self.story_scroll_handle.set_offset(Point::default());
+        self.scroll_handle.set_offset(Point::default());
+    }
+
     /// Applies viewport and canvas-background presentation to this story.
     /// Restores preview sizing after an automation capture or interaction.
     ///
@@ -131,6 +144,17 @@ impl StoryContainer {
             .id(id)
             .absolute()
             .debug_selector(move || selector.to_owned())
+            .when(self.workbench_state.is_some(), |this| {
+                let grip = div()
+                    .rounded_full()
+                    .bg(cx.theme().muted_foreground.opacity(0.45));
+                let this = this.flex().items_center().justify_center();
+                match axis {
+                    StoryCanvasResizeAxis::Horizontal => this.child(grip.w(px(3.)).h_8()),
+                    StoryCanvasResizeAxis::Vertical => this.child(grip.h(px(3.)).w_8()),
+                    StoryCanvasResizeAxis::Both => this.child(grip.size_2()),
+                }
+            })
             .map(|this| match axis {
                 StoryCanvasResizeAxis::Horizontal => this
                     .top_0()

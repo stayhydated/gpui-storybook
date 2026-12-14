@@ -16,7 +16,8 @@ in `rust-toolchain.toml` for local validation.
 | `crates/gpui-storybook-core` | Runtime integration: gallery, workbench, story containers, preferences UI, and automation |
 | `crates/gpui-storybook-macros` | Public macro syntax and generated registrations, controls, and substory keys |
 | `crates/gpui-storybook-toml` | Public configuration schema, loading, and filters |
-| `crates/gpui-storybook-mcp` | Linux/macOS MCP tools, stdio serving, and capture launch helpers |
+| `crates/gpui-storybook-mcp` | Linux/macOS/Windows MCP tools, stdio serving, and capture launch helpers |
+| `crates/gpui-storybook-cli` | Standalone desktop MCP client, visual reports and CI exit status |
 | `crates/gpui-storybook-launch` | Standalone Linux command that owns the headless Fakeland lifecycle |
 | `crates/gpui-storybook-test` | Public test integration: fresh story contexts, captures, matrices, baselines, and frame budgets |
 | `crates/gpui-storybook-preferences` | Internal typed persistence, system detection, and preference resolution |

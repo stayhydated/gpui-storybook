@@ -9,20 +9,20 @@ roots, switch appearance and language, and capture stable story routes.
 
 A Storybook binary can provide:
 
-- a searchable gallery with a centered story canvas;
+- a searchable gallery with a centered story canvas and a Docs view;
 - stateful stories with their own interaction focus, explicit root action
   scope, and lifecycle;
 - component stories generated from example data;
-- a right-side workbench with controls, theme editing, preview settings, story
+- a dockable workbench with controls, theme editing, story
   source details, selected-story actions and key bindings, opt-in performance
   telemetry, and opt-in GPUI Inspector integration;
 - persistent, consumer-scoped appearance and language preferences;
-- stable story and substory routes for Linux and macOS MCP automation and PNG
+- stable story and substory routes for desktop MCP automation and PNG
   capture.
 
 The `gpui-storybook` facade is the normal application dependency. The
 `-core`, `-macros`, and `-toml` crates support deeper runtime or tooling
-integrations. The Linux/macOS `-mcp` crate owns remote automation and capture.
+integrations. The desktop `-mcp` crate owns remote automation and capture.
 
 ## Choose a registration style
 

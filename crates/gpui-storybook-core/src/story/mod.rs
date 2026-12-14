@@ -1,6 +1,5 @@
 mod components;
 mod init;
-mod scenarios;
 mod state;
 pub mod themes;
 mod window;
@@ -14,5 +13,5 @@ pub use components::{
     ContainerEvent, Story, StoryContainer, StorySection, StorySectionBase, StorySectionTitle,
     StoryState, Substory, section,
 };
+pub use gpui_storybook_automation::{StoryScenario, StoryScenarioSnapshot, StoryScenarioStep};
 pub use init::init;
-pub use scenarios::{StoryScenario, StoryScenarioSnapshot, StoryScenarioStep};

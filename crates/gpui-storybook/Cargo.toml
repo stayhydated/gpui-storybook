@@ -14,10 +14,12 @@ readme = "README.md"
 [features]
 capture = [ "gpui-storybook-core/capture" ]
 default = [ "macros" ]
+driver = [ "gpui-kit/driver", "gpui-storybook-core/driver" ]
 inspector = [ "gpui-storybook-core/inspector" ]
 macros = [ "dep:gpui-storybook-macros" ]
-mcp = [ "capture", "dep:gpui-storybook-mcp" ]
+mcp = [ "capture", "dep:gpui-storybook-mcp", "dep:gpui-storybook-test" ]
 performance = [ "gpui-storybook-core/performance" ]
+video = [ "capture", "dep:gpui-storybook-test", "gpui-storybook-test/video" ]
 
 [dependencies]
 gpui-es-fluent = { workspace = true }
@@ -32,8 +34,9 @@ toml = { workspace = true }
 tracing = { workspace = true }
 unic-langid = { workspace = true }
 
-[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+[target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
 gpui-storybook-mcp = { optional = true, workspace = true }
+gpui-storybook-test = { optional = true, workspace = true }
 
 [target.'cfg(unix)'.dependencies]
 libc = { workspace = true }

@@ -77,7 +77,136 @@ pub struct StoryScenario {
     pub capture: Option<StoryInteractionCaptureRequest>,
 }
 
+/// A portable scenario definition returned by a Storybook snapshot.
+pub type StoryScenarioSnapshot = StoryScenario;
+
 impl StoryScenario {
+    /// Load the typed, data-only descriptor emitted by the input recorder.
+    pub fn from_json(json: &str) -> Result<Self, serde_json::Error> {
+        serde_json::from_str(json)
+    }
+
+    /// A pasteable Rust expression, with user strings escaped as Rust literals.
+    pub fn rust_expression(&self) -> Result<String, serde_json::Error> {
+        if let Some(expression) = self.builder_expression() {
+            return Ok(expression);
+        }
+        // Preserve arbitrary JSON-valued application data and captures exactly.
+        let json = serde_json::to_string_pretty(self)?;
+        let mut hashes = String::from("#");
+        while json.contains(&format!("\"{hashes}")) {
+            hashes.push('#');
+        }
+        let literal = if hashes.len() < 256 {
+            format!("r{hashes}\"{json}\"{hashes}")
+        } else {
+            format!("{json:?}")
+        };
+        Ok(format!(
+            "gpui_storybook::StoryScenario::from_json({literal}).expect(\"recorded scenario\")"
+        ))
+    }
+
+    fn builder_expression(&self) -> Option<String> {
+        if self.capture.is_some() || !self.postconditions.is_empty() {
+            return None;
+        }
+        let mut code = format!(
+            "gpui_storybook::StoryScenario::new({:?}, {:?})",
+            self.key, self.title
+        );
+        if !self.description.is_empty() {
+            code += &format!("\n    .description({:?})", self.description);
+        }
+        code += &format!(
+            "\n    .presentation(gpui_storybook::StoryPresentation {{ viewport: gpui_storybook::StoryViewportPreset::{:?}, background: gpui_storybook::StoryCanvasBackground::{:?} }})",
+            self.presentation.viewport, self.presentation.background
+        );
+        for (key, value) in &self.controls {
+            let expr = match value {
+                ControlValue::Boolean(b) => format!("Boolean({b})"),
+                ControlValue::Integer(i) => format!("Integer({i})"),
+                ControlValue::Float(f) if f.is_finite() => format!("Float({f:?})"),
+                ControlValue::Text(text) => format!("Text({text:?}.into())"),
+                ControlValue::Choice(text) => format!("Choice({text:?}.into())"),
+                ControlValue::Color(c) => format!(
+                    "Color(gpui_storybook::ControlColor {{ h: {:?}, s: {:?}, l: {:?}, a: {:?} }})",
+                    c.h, c.s, c.l, c.a
+                ),
+                _ => return None,
+            };
+            code += &format!("\n    .control({key:?}, gpui_storybook::ControlValue::{expr})");
+        }
+        let point = |p: &StoryPoint| {
+            format!(
+                "gpui_storybook::StoryPoint {{ space: gpui_storybook::StoryPointSpace::{:?}, x: {:?}, y: {:?} }}",
+                p.space, p.x, p.y
+            )
+        };
+        let click = |button: &StoryMouseButton, count: u8, modifiers: &StoryModifiers| {
+            let keys = modifiers
+                .0
+                .iter()
+                .map(|key| format!("gpui_storybook::StoryModifier::{key:?}"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "button: gpui_storybook::StoryMouseButton::{button:?}, click_count: {count}, modifiers: gpui_storybook::StoryModifiers(vec![{keys}])"
+            )
+        };
+        for step in &self.steps {
+            use StoryInteractionStep as S;
+            let expr = match &step.step {
+                S::ClickTarget {
+                    target_key,
+                    button,
+                    click_count,
+                    modifiers,
+                } => format!(
+                    "ClickTarget {{ target_key: {target_key:?}.into(), {} }}",
+                    click(button, *click_count, modifiers)
+                ),
+                S::PointerClick {
+                    point: p,
+                    button,
+                    click_count,
+                    modifiers,
+                } => format!(
+                    "PointerClick {{ point: {}, {} }}",
+                    point(p),
+                    click(button, *click_count, modifiers)
+                ),
+                S::PointerDrag { from, to } => {
+                    format!("PointerDrag {{ from: {}, to: {} }}", point(from), point(to))
+                },
+                S::PointerMove { point: p } => format!("PointerMove {{ point: {} }}", point(p)),
+                S::Scroll {
+                    point: p,
+                    delta_x,
+                    delta_y,
+                } => format!(
+                    "Scroll {{ point: {}, delta_x: {delta_x:?}, delta_y: {delta_y:?} }}",
+                    point(p)
+                ),
+                S::Text { value } => format!("Text {{ value: {value:?}.into() }}"),
+                S::Keystrokes { keys } => format!(
+                    "Keystrokes {{ keys: vec![{}] }}",
+                    keys.iter()
+                        .map(|key| format!("{key:?}.into()"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+                S::WaitFrames { count } => format!("WaitFrames {{ count: {count} }}"),
+                _ => return None,
+            };
+            code += &format!(
+                "\n    .step(gpui_storybook::StoryScenarioStep::new({:?}, gpui_storybook::StoryInteractionStep::{expr}))",
+                step.name
+            );
+        }
+        Some(code)
+    }
+
     /// Creates an empty scenario. Add steps with [`Self::step`] or construct
     /// the public fields directly.
     pub fn new(key: impl Into<String>, title: impl Into<String>) -> Self {
@@ -173,30 +302,32 @@ impl StoryScenario {
     }
 }
 
-/// Snapshot alias used by automation and MCP list/run results.
-///
-/// Scenario descriptors are immutable, serializable values, so the authoring
-/// and runtime-list representations intentionally share one type.
-pub type StoryScenarioSnapshot = StoryScenario;
-
 /// Resolves a unique named scenario from a registered story.
 pub fn find_scenario(
     story: &StorySnapshot,
     scenario_key: &str,
-) -> Result<StoryScenarioSnapshot, StorybookAutomationError> {
-    let mut matches = story
-        .scenarios
+) -> Result<StoryScenario, StorybookAutomationError> {
+    find_declared_scenario(&story.key, &story.scenarios, scenario_key)
+}
+
+/// Resolve a scenario before a window or live story snapshot exists.
+pub fn find_declared_scenario(
+    story_key: &str,
+    scenarios: &[StoryScenario],
+    scenario_key: &str,
+) -> Result<StoryScenario, StorybookAutomationError> {
+    let mut matches = scenarios
         .iter()
         .filter(|scenario| scenario.key == scenario_key);
     let Some(scenario) = matches.next() else {
         return Err(StorybookAutomationError::ScenarioNotFound {
-            story_key: story.key.clone(),
+            story_key: story_key.to_owned(),
             scenario_key: scenario_key.to_owned(),
         });
     };
     if matches.next().is_some() {
         return Err(StorybookAutomationError::DuplicateScenarioKey {
-            story_key: story.key.clone(),
+            story_key: story_key.to_owned(),
             scenario_key: scenario_key.to_owned(),
         });
     }

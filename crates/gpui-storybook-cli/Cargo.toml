@@ -1,0 +1,23 @@
+[package]
+name = "gpui-storybook-cli"
+description = "Drive a GPUI Storybook application over its MCP stdio interface"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+readme = "README.md"
+
+[[bin]]
+name = "gpui-storybook"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+clap = { features = [ "derive" ], workspace = true }
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -17,13 +17,14 @@
 //! the same operation. Runtime failures after dispatch report partial progress
 //! and must not be retried automatically.
 //!
-//! This controller uses the application's normal platform window. On Linux,
-//! the MCP launcher provides a private Fakeland display. macOS capture uses GPUI's
-//! native image renderer directly.
+//! This controller operates on its owning gallery window. The facade can drive
+//! that window offscreen or through the native desktop renderer.
 
 #[cfg(feature = "capture")]
 use crate::capture_output::CaptureOutputStore;
 pub(crate) mod interaction;
+#[cfg(feature = "capture")]
+pub use interaction::{ReplayResult, schedule_portable_replay};
 
 use crate::{
     capture_region::{
@@ -47,11 +48,9 @@ use tokio::sync::{mpsc, oneshot, watch};
 
 /// Shared automation handle used by live storybook views and MCP integrations.
 pub type SharedStorybookAutomation = Arc<StorybookAutomation>;
-
-/// Shared story navigation controller.
+/// Shared live Storybook controller.
 pub type SharedStoryController = SharedStorybookAutomation;
-
-/// Shared story screenshot controller.
+/// Shared controller used for live capture.
 pub type SharedStoryCaptureController = SharedStorybookAutomation;
 
 /// App-wide automation controller used by base storybook constructors.
@@ -102,7 +101,7 @@ pub(crate) use capture::{schedule_story_capture, set_capture_target_size};
 pub(crate) use controller::{
     AutomationOperationGuard, StorybookAutomationCommand, StorybookAutomationCommandReceiver,
 };
-pub use controller::{StorybookAutomation, story_snapshot_from_container};
+pub use controller::{ScenarioRecorder, StorybookAutomation, story_snapshot_from_container};
 pub(crate) use host::schedule_semantic_value_read;
 use host::{receive_host_response, resolve_story_route};
 

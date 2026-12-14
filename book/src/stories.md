@@ -105,20 +105,32 @@ the generated wrapper constructs the component with `Default::default()`.
 `title` and `description` accept expressions evaluated with
 `cx: &gpui_kit::App` in scope, so metadata can call
 `gpui_storybook::try_localize_message(cx, ...)`. This returns `Option<String>`;
-handle the missing state in the expression. Required application text uses
-`gpui_es_fluent::localize_message(cx, &message)` after initializing the
-application context. Storybook's shell uses its own embedded locale resources.
-
-### Migrate localization calls to 0.7
-
-Rename `gpui_storybook::localize_message` to
-`gpui_storybook::try_localize_message`; retain the existing `Option<String>`
-handling. Lower-level shell consumers rename
-`gpui_storybook_core::i18n::localize_message` to
-`gpui_storybook_core::i18n::try_localize_message`. The shell helper continues to
-use Storybook's separate embedded context and English locale fallback.
+handle the missing state in the expression. Install application translations
+with `gpui_es_fluent::replace_with_language` in your locale adapter.
+Storybook's shell has a separate embedded context and English fallback.
 
 ## Expose live controls
+
+### Shared wrappers and fixtures
+
+Register decorators and fixture guards once in a `#[story_init]` hook. The
+fixture receives the class before construction and returns a guard. Its
+`Drop` implementation handles teardown before remount and on container release.
+Decorators receive the stable key and the previous element; the first is
+innermost. The hooks also run in portable contexts that initialize these stories.
+
+```rust
+#[gpui_storybook::story_init]
+fn fixtures(cx: &mut gpui_kit::App) {
+    use gpui_kit::{ParentElement as _, Styled as _, div};
+    gpui_storybook::register_story_fixture(cx, |class, _, _| class.to_owned());
+    gpui_storybook::register_story_decorator(cx, |_, child, _, _| {
+        div().p_2().child(child)
+    });
+}
+```
+
+### Choose editable fields
 
 For an explicit story, derive `StoryControls` and mark individual fields:
 
@@ -244,7 +256,7 @@ interaction executor. Every invocation recreates the concrete story entity and
 rebinds its controls and focus before applying the scenario, so repeated runs
 start from constructor defaults. A partial destructive run is reported and is
 never resumed or retried. Standard `gpui_storybook::init` installs the live
-runner used by the workbench; on Linux and macOS, the `mcp` feature connects
+runner used by the workbench; on desktop, the `mcp` feature connects
 remote tools and capture support to that controller.
 
 For a component-derived story, expose an expression that returns the same

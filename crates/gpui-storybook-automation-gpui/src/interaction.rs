@@ -77,8 +77,8 @@ mod runner;
 
 pub use request::{PreparedInteractionStep, list_registered_actions, prepare_interaction_steps};
 pub use runner::{
-    PreparedStoryInteraction, interaction_target_size, schedule_interaction_target_listing,
-    schedule_story_interaction,
+    PreparedStoryInteraction, StepContinuation, StepDecision, StepHook, interaction_target_size,
+    schedule_interaction_target_listing, schedule_story_interaction,
 };
 
 #[cfg(test)]

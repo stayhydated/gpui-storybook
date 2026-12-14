@@ -150,9 +150,9 @@ impl ::gpui_storybook::Story for __WelcomeCardComponentStoryView {
 static __gpui_storybook_story_key_marker_WelcomeCard: u8 = 0;
 gpui_storybook::__inventory::submit! {
     ::gpui_storybook::__registry::StoryEntry::new(concat!(::std::env!("CARGO_PKG_NAME"),
-    "-", "WelcomeCard"), "WelcomeCard", None, None, | window, cx | {
-    ::gpui_storybook::StoryContainer::panel:: < __WelcomeCardComponentStoryView >
-    (window, cx) },
+    "-", "WelcomeCard"), "WelcomeCard", None, None,
+    ::gpui_storybook::__registry::PreparedStory::for_story:: <
+    __WelcomeCardComponentStoryView >,
     ::gpui_storybook::__registry::StoryRegistrationSource::new(::std::env!("CARGO_PKG_NAME"),
     ::std::env!("CARGO_MANIFEST_DIR"), ::std::file!(), ::std::line!(),),)
     .with_autodoc(::gpui_storybook::__registry::StoryAutodoc::new("", &
@@ -162,4 +162,5 @@ gpui_storybook::__inventory::submit! {
     ::gpui_storybook::StaticControlSpec::new("selected", "Selected", "", "Properties",
     ::gpui_storybook::StaticControlKind::Checkbox, ::gpui_storybook::ControlBounds { min
     : None, max : None, step : None, }, & [],)]))
+    .with_source_preview("#[storybook(example = WelcomeCard::example())]\npub struct WelcomeCard {\n    #[storybook(control(category = \"Content\"))]\n    headline: gpui_kit::SharedString,\n    #[storybook(control)]\n    selected: bool,\n    items: Vec<String>,\n}\n")
 }

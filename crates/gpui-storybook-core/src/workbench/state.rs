@@ -12,9 +12,15 @@ pub enum WorkbenchTab {
     Scenarios,
     #[cfg(feature = "performance")]
     Performance,
+    #[cfg(feature = "capture")]
+    Visual,
+    /// Application-defined panel in registration order.
+    Extension(usize),
 }
 
 impl WorkbenchTab {
+    pub(super) const BUILTINS: usize =
+        5 + cfg!(feature = "performance") as usize + cfg!(feature = "capture") as usize;
     pub(super) fn index(self) -> usize {
         match self {
             Self::Controls => 0,
@@ -24,6 +30,9 @@ impl WorkbenchTab {
             Self::Scenarios => 4,
             #[cfg(feature = "performance")]
             Self::Performance => 5,
+            #[cfg(feature = "capture")]
+            Self::Visual => Self::BUILTINS - 1,
+            Self::Extension(index) => Self::BUILTINS + index,
         }
     }
 
@@ -35,6 +44,9 @@ impl WorkbenchTab {
             4 => Self::Scenarios,
             #[cfg(feature = "performance")]
             5 => Self::Performance,
+            #[cfg(feature = "capture")]
+            i if i == Self::BUILTINS - 1 => Self::Visual,
+            i if i >= Self::BUILTINS => Self::Extension(i - Self::BUILTINS),
             _ => Self::Controls,
         }
     }
@@ -215,9 +227,30 @@ impl WorkbenchState {
         self.presentation
     }
 
-    #[cfg(test)]
     pub(crate) fn responsive_size(&self) -> Option<Size<Pixels>> {
         self.responsive_size
+    }
+
+    pub(crate) fn fit_canvas(&mut self, cx: &mut Context<Self>) {
+        self.responsive_size = None;
+        self.presentation.viewport = StoryViewportPreset::Responsive;
+        self.apply_presentation(cx);
+        cx.notify();
+    }
+
+    /// Set a custom logical size, preserving the window's canvas background.
+    pub fn resize_canvas(&mut self, size: Size<Pixels>, cx: &mut Context<Self>) {
+        if !size.width.as_f32().is_finite()
+            || !size.height.as_f32().is_finite()
+            || size.width < px(1.)
+            || size.height < px(1.)
+        {
+            return;
+        }
+        self.responsive_size = Some(size);
+        self.presentation.viewport = StoryViewportPreset::Responsive;
+        self.apply_presentation(cx);
+        cx.notify();
     }
 
     pub fn set_viewport(&mut self, viewport: StoryViewportPreset, cx: &mut Context<Self>) {
@@ -253,7 +286,7 @@ impl WorkbenchState {
         cx.notify();
     }
 
-    fn apply_presentation(&self, cx: &mut Context<Self>) {
+    pub(super) fn apply_presentation(&self, cx: &mut Context<Self>) {
         if let Some(story) = &self.active_story {
             let workbench_state = cx.entity().downgrade();
             story.update(cx, |story, cx| {

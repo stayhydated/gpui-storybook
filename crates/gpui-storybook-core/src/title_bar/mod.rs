@@ -2,11 +2,7 @@ mod font_size_selector;
 
 use crate::app_menus;
 use font_size_selector::FontSizeSelector;
-use gpui_kit::component::{
-    IconName, Side, Sizable as _, TitleBar,
-    button::{Button, ButtonVariants as _},
-    menu::AppMenuBar,
-};
+use gpui_kit::component::{TitleBar, menu::AppMenuBar};
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Render, SharedString, Styled as _, Window, div,
@@ -14,17 +10,6 @@ use gpui_kit::{
 use std::rc::Rc;
 
 use crate::storybook_window_ui::StorybookWindowUi;
-
-pub(crate) fn sidebar_toggle_button(id: &'static str, side: Side, collapsed: bool) -> Button {
-    let icon = match (side, collapsed) {
-        (Side::Left, true) => IconName::PanelLeftOpen,
-        (Side::Left, false) => IconName::PanelLeftClose,
-        (_, true) => IconName::PanelRightOpen,
-        (_, false) => IconName::PanelRightClose,
-    };
-
-    Button::new(id).small().ghost().icon(icon)
-}
 
 pub struct AppTitleBar {
     app_menu_bar: Entity<AppMenuBar>,
@@ -100,22 +85,17 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn title_bar_builds_default_and_custom_content(cx: &mut App) {
-        init_test_globals(cx);
-        let custom: gpui_kit::WindowHandle<AppTitleBar> = cx
-            .open_window(Default::default(), |window, cx| {
-                cx.new(|cx| {
-                    AppTitleBar::new(
-                        "Storybook",
-                        StorybookWindowUi::new()
-                            .with_title_bar_items(|_, _| div().child("Initial")),
-                        window,
-                        cx,
-                    )
-                    .child(|_, _| div().child("Override"))
-                })
-            })
-            .expect("custom title bar should open");
+    fn title_bar_builds_default_and_custom_content(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(init_test_globals);
+        let custom = cx.add_window(|window, cx| {
+            AppTitleBar::new(
+                "Storybook",
+                StorybookWindowUi::new().with_title_bar_items(|_, _| div().child("Initial")),
+                window,
+                cx,
+            )
+            .child(|_, _| div().child("Override"))
+        });
         custom
             .update(cx, |title_bar, _, _| {
                 assert_ne!(
@@ -125,11 +105,9 @@ mod tests {
             })
             .expect("custom title bar should update");
 
-        let default: gpui_kit::WindowHandle<AppTitleBar> = cx
-            .open_window(Default::default(), |window, cx| {
-                cx.new(|cx| AppTitleBar::new("Storybook", StorybookWindowUi::default(), window, cx))
-            })
-            .expect("default title bar should open");
+        let default = cx.add_window(|window, cx| {
+            AppTitleBar::new("Storybook", StorybookWindowUi::default(), window, cx)
+        });
         default
             .update(cx, |title_bar, window, cx| {
                 let _ = (title_bar.child.clone())(window, cx);

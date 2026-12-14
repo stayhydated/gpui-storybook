@@ -22,6 +22,27 @@ fn sample_story(key: &str, title: &str) -> StorySnapshot {
 }
 
 #[test]
+fn workshop_events_are_bounded_and_cursor_loss_is_explicit() {
+    let host = StorybookAutomation::new();
+    for i in 0..300 {
+        host.publish("step", None, i.to_string());
+    }
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let updates = host.changes(0, 0).await;
+        assert!(updates.missed);
+        assert_eq!(updates.events.len(), 256);
+        assert_eq!(updates.cursor, 300);
+        assert!(!host.changes(299, 0).await.missed);
+        assert!(host.changes(300, 1).await.events.is_empty());
+        assert!(host.run_suite(None).await.is_err());
+    });
+}
+
+#[test]
 fn story_routes_resolve_substory_capture_ids() {
     let automation =
         StorybookAutomation::with_stories(vec![sample_story("crate-ButtonStory", "Button")]);
@@ -155,6 +176,58 @@ fn run_scenario_resolves_descriptor_before_requiring_live_host() {
                 .await,
             Err(StorybookAutomationError::NoLiveHost)
         );
+    });
+}
+
+#[test]
+fn recording_checks_the_enabled_catalog_and_shares_the_mutation_lease() {
+    let controller = StorybookAutomation::with_recorder(|request| {
+        Ok(StoryRecordingSnapshot {
+            request,
+            pixel_width: 1280,
+            pixel_height: 720,
+        })
+    });
+    let mut story = sample_story("crate-ButtonStory", "Button");
+    story.scenarios.push(
+        StoryScenario::new("focus", "Focus").step(StoryScenarioStep::new(
+            "Next",
+            StoryInteractionStep::FocusNext {},
+        )),
+    );
+    let request = StoryRecordingRequest {
+        story_key: story.key.clone(),
+        scenario_key: "focus".into(),
+        output_path: "focus.mp4".into(),
+        frames: 30,
+        fps: 30,
+    };
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        assert!(matches!(
+            controller.record_scenario(request.clone()).await,
+            Err(StorybookAutomationError::StoryNotFound { .. })
+        ));
+        controller.set_stories(vec![story]);
+        let operation = controller.begin_operation().unwrap();
+        assert_eq!(
+            controller.record_scenario(request.clone()).await,
+            Err(StorybookAutomationError::AutomationBusy)
+        );
+        drop(operation);
+        let invalid = StoryRecordingRequest {
+            fps: 0,
+            ..request.clone()
+        };
+        assert!(matches!(
+            controller.record_scenario(invalid).await,
+            Err(StorybookAutomationError::InvalidInteractionRequest { .. })
+        ));
+        let report = controller.record_scenario(request.clone()).await.unwrap();
+        assert_eq!(report.request, request);
+        assert!(controller.begin_operation().is_ok());
     });
 }
 

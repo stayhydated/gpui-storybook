@@ -5,13 +5,13 @@
 tests, PNG capture, visual baselines, capture matrices, and optional GPUI frame
 budgets without opening the gallery shell.
 
-For the Storybook 0.11 / Kit 0.12 line, add it as a development
+Use the same checkout as your application and add it as a development
 dependency. Enable `performance` only when tests need
 GPUI profiler samples and budgets:
 
 ```toml
 [dev-dependencies]
-gpui-storybook-test = { version = "0.11", features = ["performance"] }
+gpui-storybook-test = { workspace = true, features = ["performance"] }
 ```
 
 Keep the crate that contains the story registrations linked from the test
@@ -138,35 +138,55 @@ Treat timing thresholds as platform-specific test policy. Pin the renderer,
 fonts, assets, viewport, theme, language, controls, and CI hardware class before
 comparing either pixels or frame timing.
 
+## Record a scenario
+
+Enable `video` on `gpui-storybook-test` and put ffmpeg with libx264 on `PATH`.
+Use a registered root story and one of its declared scenario keys:
+
+```rust,no_run
+use gpui_storybook_test::HeadlessStoryRunner;
+
+let movie = HeadlessStoryRunner::default()
+    .record("gpui-storybook-example-story-InteractionStory")
+    .scenario("type-click-and-dispatch")
+    .frames(120)
+    .fps(30)
+    .output("target/interaction.mp4")
+    .run()?;
+# Ok::<(), gpui_storybook_test::StorybookTestError>(())
+```
+
+The runner resolves the scenario before initializing GPUI. A missing or
+duplicate scenario fails before your setup hooks run. Fixed and responsive
+recordings each create one context. The case configurator sees the selected
+viewport, background and controls before activation.
+
+The runner advances its simulated clock at the requested rate (1–120 fps).
+The budget (1–3600 frames) includes setup, interaction and postconditions.
+Add `WaitFrames` steps to show intermediate states. Remaining frames continue
+rendering after the scenario finishes. The silent MP4 replaces the scenario's
+optional PNG. A failed assertion, short budget or encoder failure discards
+the temporary movie and preserves the previous file.
+
 ## Platform expectations
 
-The runner asks `gpui_platform` for the current headless renderer. In the
-pinned `gpui-pre` 0.3.15 stack, `current_headless_renderer` returns a Metal
-renderer on macOS and a Wgpu renderer on Linux, so an explicit headless runner
-capture runs on both. Windows gets `Ok(None)`, and its DirectX renderer reaches
-`render_to_image` only through a real window, which the runner's headless
-context does not create.
-
-Headless capture therefore follows one path per platform:
+The runner uses GPUI's headless renderer on each desktop. Windows uses
+the WGPU factory directly, including for default PNG and baseline tests.
 
 | Platform | Portable runner capture | Application capture |
 |---|---|---|
 | macOS | Metal headless renderer | Metal window renderer |
-| Linux | Wgpu headless renderer (gpui-pre 0.3.15) | Wayland branch with its pinned GPUI Pre 0.3.15 patches |
-| Windows | Not available (`Ok(None)`) | DirectX window readback on an unshown window |
+| Linux | WGPU headless renderer | Offscreen WGPU gallery |
+| Windows | WGPU headless renderer | DirectX window renderer |
 
 The runner owns its offscreen window and renderer inside a fresh
 `HeadlessAppContext`, so captures need no display server, compositor, launcher,
 or session runtime; a plain `cargo test` works with `DISPLAY` and
 `WAYLAND_DISPLAY` unset. Linux needs a working wgpu adapter: a hardware driver
 or a Mesa software Vulkan/GL driver such as `mesa-vulkan-drivers` and
-`libgl1-mesa-dri`. Fakeland and `gpui-storybook-launch` belong to the live
-application and MCP path, which is separate from the runner.
+`libgl1-mesa-dri`. Windows needs a Vulkan or GL adapter for offscreen rendering.
 
-For Wayland application capture, apply the GPUI patches described in
-[Automation and capture](automation.md#pin-the-wayland-capture-backends).
-The `mcp` feature supports Linux and macOS. The `wayland-render-image` branch
-also verifies application capture on a private Wayland display at desktop, tablet,
-mobile, and custom sizes. Visual baselines are renderer- and font-sensitive, so
+For the live gallery, see [Automation and capture](automation.md#choose-a-renderer).
+Visual baselines are renderer- and font-sensitive, so
 keep separate accepted images when CI spans platforms with materially different
 output.

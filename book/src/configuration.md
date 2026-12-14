@@ -86,7 +86,7 @@ Create one standard window from the generated stories:
 
 ```rust
 gpui_storybook::create_storybook_window(
-    "My App - Stories",
+    env!("CARGO_PKG_NAME"),
     |window, cx| {
         let stories = gpui_storybook::generate_stories(window, cx);
         gpui_storybook::StorybookWindow::new(stories)
@@ -96,11 +96,17 @@ gpui_storybook::create_storybook_window(
 ```
 
 The window hosts a searchable gallery, a story canvas, and a resizable
-workbench. Use the title-bar controls and **Reset layout** to restore the left
-story sidebar, centered story canvas, and right workbench. Existing
+workbench. Use the title-bar controls to show or hide the navigation and
+workbench, or to switch between bottom and right docking. Existing
 application-owned title-bar items remain beside the standard controls.
 
+Use `StorybookWindowUi::with_canvas_tool` and `with_panel` to register native
+preview actions and workbench tabs. Both callbacks receive the window's
+`Entity<WorkbenchState>`, `Window` and `App`. Store custom settings in a GPUI
+entity shared by the closures. The component example adds a Card viewport tool
+and a Usage panel this way.
+
 Registration, filtering, preferences, and MCP routes are shared across the
-window. The workbench includes the Controls, Theme, Inspect, and Actions tabs.
+window. The workbench includes Controls, Theme, Inspect, Actions, and Scenarios.
 The opt-in `performance` feature adds the Perf tab; the opt-in `inspector`
 feature adds GPUI Inspector activation and story-root metadata.

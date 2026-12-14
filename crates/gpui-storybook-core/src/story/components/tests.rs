@@ -164,12 +164,17 @@ fn story_trait_defaults_are_stable(cx: &mut App) {
 }
 
 #[gpui_kit::test]
-fn scenario_recreation_starts_each_run_from_constructor_defaults(cx: &mut App) {
-    gpui_kit::init(cx);
-    let window: gpui_kit::WindowHandle<StoryContainer> = cx
-        .open_window(Default::default(), |window, cx| {
-            StoryContainer::panel::<RecreatedStory>(window, cx)
+async fn scenario_recreation_starts_each_run_from_constructor_defaults(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    cx.update(gpui_kit::init);
+    let window = cx
+        .update(|cx| {
+            cx.open_window(Default::default(), |window, cx| {
+                StoryContainer::panel::<RecreatedStory>(window, cx)
+            })
         })
+        .await
         .expect("test window should open");
 
     window
@@ -207,13 +212,11 @@ fn scenario_recreation_starts_each_run_from_constructor_defaults(cx: &mut App) {
 }
 
 #[gpui_kit::test]
-fn story_container_builders_and_metadata_expose_runtime_contract(cx: &mut App) {
-    gpui_kit::init(cx);
-    let window: gpui_kit::WindowHandle<StoryContainer> = cx
-        .open_window(Default::default(), |window, cx| {
-            cx.new(|cx| StoryContainer::new(window, cx))
-        })
-        .expect("test window should open");
+fn story_container_builders_and_metadata_expose_runtime_contract(
+    cx: &mut gpui_kit::TestAppContext,
+) {
+    cx.update(gpui_kit::init);
+    let window = cx.add_window(|window, cx| StoryContainer::new(window, cx));
 
     window
         .update(cx, |container, window, cx| {
@@ -563,19 +566,15 @@ fn viewport_presets_size_and_center_the_canvas() {
 }
 
 #[gpui_kit::test]
-fn panel_activation_defers_workbench_story_reads(cx: &mut App) {
-    gpui_kit::init(cx);
+fn panel_activation_defers_workbench_story_reads(cx: &mut gpui_kit::TestAppContext) {
+    cx.update(gpui_kit::init);
     let state = cx.new(|cx| WorkbenchState::new(None, cx));
     let state_for_window = state.clone();
-    let window: gpui_kit::WindowHandle<StoryContainer> = cx
-        .open_window(Default::default(), move |window, cx| {
-            cx.new(|cx| {
-                let mut story = StoryContainer::new(window, cx);
-                story.set_workbench_state(state_for_window.downgrade());
-                story
-            })
-        })
-        .expect("test window should open");
+    let window = cx.add_window(move |window, cx| {
+        let mut story = StoryContainer::new(window, cx);
+        story.set_workbench_state(state_for_window.downgrade());
+        story
+    });
 
     window
         .update(cx, |story, window, cx| {
@@ -586,13 +585,9 @@ fn panel_activation_defers_workbench_story_reads(cx: &mut App) {
 }
 
 #[gpui_kit::test]
-fn story_group_class_sorts_entities_and_ignores_missing_classes(cx: &mut App) {
-    gpui_kit::init(cx);
-    let window: gpui_kit::WindowHandle<StoryContainer> = cx
-        .open_window(Default::default(), |window, cx| {
-            cx.new(|cx| StoryContainer::new(window, cx))
-        })
-        .expect("test window should open");
+fn story_group_class_sorts_entities_and_ignores_missing_classes(cx: &mut gpui_kit::TestAppContext) {
+    cx.update(gpui_kit::init);
+    let window = cx.add_window(|window, cx| StoryContainer::new(window, cx));
 
     window
         .update(cx, |_, window, cx| {

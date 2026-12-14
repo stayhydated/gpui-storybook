@@ -346,6 +346,23 @@ pub fn capture_region_bounds(
     existing_regions(window, cx)?.bounds(route_id)
 }
 
+/// Stable section routes from the latest prepaint of this root in this window.
+pub fn rendered_sections(story_key: &str, window: &Window, cx: &App) -> Vec<String> {
+    let Some(regions) = existing_regions(window, cx) else {
+        return Vec::new();
+    };
+    let mut keys = regions
+        .0
+        .borrow()
+        .regions
+        .keys()
+        .filter(|route| route.contains('/') && capture_route_story_key(route) == story_key)
+        .cloned()
+        .collect::<Vec<_>>();
+    keys.sort();
+    keys
+}
+
 impl RenderedRegions {
     pub fn bounds(&self, route_id: &str) -> Option<CaptureRegionBounds> {
         self.0.borrow().regions.get(route_id).cloned()

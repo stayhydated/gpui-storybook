@@ -4,6 +4,7 @@ members = [
   "crates/gpui-storybook-automation",
   "crates/gpui-storybook-automation-gpui",
   "crates/gpui-storybook",
+  "crates/gpui-storybook-cli",
   "crates/gpui-storybook-core",
   "crates/gpui-storybook-macros",
   "crates/gpui-storybook-mcp",
@@ -24,7 +25,7 @@ license = "MIT OR Apache-2.0"
 publish = true
 repository = "https://github.com/stayhydated/gpui-storybook"
 rust-version = "1.100"
-version = "0.11.0"
+version = "0.12.0"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
@@ -41,26 +42,28 @@ es-fluent-build = "=0.23.0"
 es-fluent-manager-core = "=0.23.0"
 es-fluent-manager-embedded = "=0.23.0"
 fluent-langneg = "=0.14.2"
-frame-capture = "0.4.0"
-gpui = { package = "gpui-pre", version = "=0.3.15" }
-gpui-es-fluent = "0.7.0"
-gpui-kit = "=0.12.0"
-gpui-storybook = { path = "crates/gpui-storybook", version = "0.11.0" }
-gpui-storybook-automation = { path = "crates/gpui-storybook-automation", version = "0.11.0" }
-gpui-storybook-automation-gpui = { path = "crates/gpui-storybook-automation-gpui", version = "0.11.0" }
-gpui-storybook-core = { path = "crates/gpui-storybook-core", version = "0.11.0" }
-gpui-storybook-macros = { path = "crates/gpui-storybook-macros", version = "0.11.0" }
-gpui-storybook-mcp = { path = "crates/gpui-storybook-mcp", version = "0.11.0" }
-gpui-storybook-preferences = { path = "crates/gpui-storybook-preferences", version = "0.11.0" }
-gpui-storybook-test = { path = "crates/gpui-storybook-test", version = "0.11.0" }
-gpui-storybook-toml = { path = "crates/gpui-storybook-toml", version = "0.11.0" }
+frame-capture = { default-features = false, version = "0.4.0" }
+frame-capture-routes = { default-features = false, version = "0.4.0" }
+frame-capture-video = { default-features = false, version = "0.4.0" }
+gpui = "=0.3.0"
+gpui-es-fluent = "0.8.0"
+gpui-kit = "=1.0.0"
+gpui-storybook = { path = "crates/gpui-storybook", version = "0.12.0" }
+gpui-storybook-automation = { path = "crates/gpui-storybook-automation", version = "0.12.0" }
+gpui-storybook-automation-gpui = { path = "crates/gpui-storybook-automation-gpui", version = "0.12.0" }
+gpui-storybook-core = { path = "crates/gpui-storybook-core", version = "0.12.0" }
+gpui-storybook-macros = { path = "crates/gpui-storybook-macros", version = "0.12.0" }
+gpui-storybook-mcp = { path = "crates/gpui-storybook-mcp", version = "0.12.0" }
+gpui-storybook-preferences = { path = "crates/gpui-storybook-preferences", version = "0.12.0" }
+gpui-storybook-test = { path = "crates/gpui-storybook-test", version = "0.12.0" }
+gpui-storybook-toml = { path = "crates/gpui-storybook-toml", version = "0.12.0" }
 gpui_platform = { features = [
   "font-kit",
   "x11",
   "wayland",
   "runtime_shaders",
-], package = "gpui-pre-platform", version = "=0.3.15" }
-gpui_wgpu = { features = [ "font-kit" ], package = "gpui-pre-wgpu", version = "=0.3.15" }
+], version = "=0.3.0" }
+gpui_wgpu = { features = [ "font-kit" ], package = "gpui_renderer_wgpu", version = "=0.3.0" }
 heck = "0.5.0"
 image = { default-features = false, features = [ "png" ], version = "0.25.10" }
 insta = "1.49.0"
@@ -73,7 +76,6 @@ proc-macro2 = "1.0.107"
 proptest = "1.12.0"
 quote = "1.0.47"
 read-fonts = "0.47.0"
-reqwest_client = { package = "gpui-pre-reqwest-client", version = "=0.3.15" }
 rmcp = "3.13.0"
 rust-embed = "8.14.0"
 schemars = "1.2.3"
@@ -96,6 +98,7 @@ unic-langid = "0.9.6"
 url = "2.5.9"
 wasm-bindgen = "0.2.130"
 web = { path = "web" }
+web-time = "1"
 
 [workspace.lints.rust]
 future_incompatible = "deny"

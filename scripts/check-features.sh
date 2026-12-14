@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-selection=${1:?Pass default, no-default, macros, inspector, performance, capture, or mcp}
+selection=${1:?Pass default, no-default, macros, inspector, performance, driver, capture, video, or mcp}
 dependency='default-features = false'
 api='pub use gpui_storybook::StorybookWindow;'
 case "$selection" in
@@ -19,7 +19,11 @@ case "$selection" in
     api+=' pub use gpui_storybook::StoryInspectorState;'
     ;;
   performance) dependency+=', features = ["performance"]' ;;
-  capture) dependency+=', features = ["capture"]' ;;
+  driver) dependency+=', features = ["driver"]' ;;
+  capture|video)
+    dependency+=", features = [\"$selection\"]"
+    api+=' pub use gpui_storybook::static_capture_catalog;'
+    ;;
   mcp)
     dependency+=', features = ["mcp"]'
     api+=' pub use gpui_storybook::mcp::StorybookMcpServerOptions;'
@@ -29,6 +33,9 @@ esac
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 repo_dir=$(pwd)
+if command -v cygpath >/dev/null; then
+  repo_dir=$(cygpath -m "$repo_dir")
+fi
 consumer=$(mktemp -d)
 trap 'rm -rf "$consumer"' EXIT
 mkdir "$consumer/src"
@@ -43,6 +50,7 @@ publish = false
 
 [dependencies]
 gpui-storybook = { path = "$repo_dir/crates/gpui-storybook", $dependency }
+
 EOF
 printf '%s\n' "$api" > "$consumer/src/lib.rs"
 

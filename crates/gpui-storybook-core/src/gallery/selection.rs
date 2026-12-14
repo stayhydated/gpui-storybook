@@ -1,6 +1,46 @@
 use super::*;
+use std::borrow::Borrow;
 
 impl Gallery {
+    /// Validate the destination's controls before changing selection or running
+    /// activation hooks. The root may be a grouped concrete variant.
+    pub(super) fn preflight(
+        &self,
+        request: &crate::automation::StoryInteractionRequest,
+        cx: &App,
+    ) -> Result<(), StorybookAutomationError> {
+        let destination = match request.story_key.as_deref() {
+            Some(route) => {
+                let key = capture_route_story_key(route);
+                self.stories
+                    .iter()
+                    .flat_map(|s| std::iter::once(s).chain(s.read(cx).variants.iter()))
+                    .find(|item| item.read(cx).story_key_label() == Some(key))
+                    .cloned()
+                    .ok_or_else(|| StorybookAutomationError::StoryNotFound { key: route.into() })?
+            },
+            None => self
+                .workbench_state
+                .read(cx)
+                .active_story()
+                .ok_or(StorybookAutomationError::NoActiveStory)?,
+        };
+        if !request.controls.is_empty() {
+            let story = destination.read(cx);
+            let target = story.control_target().ok_or_else(|| {
+                StorybookAutomationError::ControlsUnavailable {
+                    key: story.story_key_label().unwrap_or_default().into(),
+                }
+            })?;
+            crate::controls::validate_control_values(target.specs(), &request.controls).map_err(
+                |e| StorybookAutomationError::ControlOperationFailed {
+                    message: e.to_string(),
+                },
+            )?;
+        }
+        Ok(())
+    }
+
     pub(super) fn sync_story_activation(&mut self, window: &mut Window, cx: &mut App) {
         use gpui_kit::component::dock::BasePanel as _;
 
@@ -15,6 +55,7 @@ impl Gallery {
             selected.update(cx, |story, cx| story.set_active(true, window, cx));
             self.activated_story = Some(selected);
         }
+        super::inspection::bind_events(window, self.activated_story.as_ref(), cx);
     }
 
     pub(super) fn set_active_story(&mut self, name: &str, app_cx: &mut App) {
@@ -34,7 +75,7 @@ impl Gallery {
     pub(super) fn sync_workbench_active(&self, cx: &mut App) {
         let story = self
             .active_index
-            .and_then(|index| self.stories.get(index))
+            .and_then(|index| self.matching_story(index, &self.search_query(cx), cx))
             .cloned();
         self.workbench_state.update(cx, |state, cx| {
             state.set_active_story(story, cx);
@@ -57,10 +98,21 @@ impl Gallery {
             return;
         };
         let Some(snapshot) = self.active_story_snapshot(cx) else {
+            automation.clear_selection();
             return;
         };
 
         let _ = automation.confirm_current_story(&snapshot.key);
+    }
+
+    pub(super) fn reveal_selection(&self, window: &mut Window, cx: &mut App) {
+        if self.active_index.is_some()
+            && !self.search_input.read(cx).value().is_empty()
+            && !self.selection_matches_filter(cx)
+        {
+            self.search_input
+                .update(cx, |input, cx| input.set_value("", window, cx));
+        }
     }
 
     fn story_contains_key(

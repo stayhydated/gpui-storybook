@@ -499,10 +499,38 @@ impl PreferredScrollbar {
     }
 }
 
+/// Consumer-local workshop state. Story identities are stable keys, never titles.
+#[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorkspacePreferences {
+    pub favorites: std::collections::BTreeSet<String>,
+    pub history: Vec<String>,
+    pub cursor: usize,
+    pub presets: std::collections::BTreeMap<String, String>,
+    pub layout: Option<WorkspaceLayout>,
+    pub runs: Vec<String>,
+}
+
+/// Dimensions in logical pixels and the last open workbench tab.
+#[derive(Clone, Debug, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkspaceLayout {
+    pub navigation: bool,
+    pub workbench: bool,
+    pub dock_right: bool,
+    pub left: u32,
+    pub right: u32,
+    pub bottom: u32,
+    pub tab: String,
+}
+
 /// One typed Storybook preference aggregate.
 #[derive(Clone, Debug, Default, Deserialize, Eq, JsonSchema, PartialEq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct StorybookPreferences {
+    /// Navigation, saved previews, layout and recent test summaries.
+    #[serde(default)]
+    pub workspace: Box<WorkspacePreferences>,
     /// Saved appearance intent.
     pub color_scheme: PreferredColorScheme,
     /// Saved theme registry identifier for light appearance.
