@@ -42,7 +42,7 @@ gpui_kit::assets::icon_assets!(
 #[cfg(target_family = "wasm")]
 thread_local! {
     static COMPONENT_ASSETS: ComponentAssets = ComponentAssets::new(
-        "https://raw.githubusercontent.com/longbridge/gpui-kit/v0.9.0/crates/assets"
+        "https://raw.githubusercontent.com/longbridge/gpui-kit/v1.0.0/crates/assets"
     );
 }
 

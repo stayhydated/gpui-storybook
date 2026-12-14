@@ -7,7 +7,7 @@
 GPUI component gallery with typed controls, scoped actions,
 themes, viewports, and repeatable scenarios with bounded semantic readiness.
 
-Requires Rust 1.100 or newer and the workspace Git pin of GPUI Kit. The optional `mcp` feature
+Requires Rust 1.100 or newer and GPUI Kit 1.0.0. The optional `mcp` feature
 supports Linux, macOS and Windows.
 
 ## Overview

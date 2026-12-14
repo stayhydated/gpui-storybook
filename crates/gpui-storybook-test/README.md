@@ -6,7 +6,7 @@
 registrations, aimed at integration tests and CI jobs that need isolated
 captures, visual baselines, capture matrices, or frame budgets.
 
-Requires Rust 1.100 or newer and the workspace Git pin of GPUI Kit. Headless
+Requires Rust 1.100 or newer and GPUI Kit 1.0.0. Headless
 image capture uses a WGPU adapter on Linux and Windows or Metal on macOS.
 
 ## Overview

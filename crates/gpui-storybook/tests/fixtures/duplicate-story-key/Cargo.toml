@@ -8,5 +8,5 @@ publish = false
 rust-version = "1.100"
 
 [dependencies]
-gpui-kit = { git = "https://github.com/longbridge/gpui-kit", rev = "5b27044858b2c29dfc3dfaccd119e474b8625738" }
+gpui-kit = "=1.0.0"
 gpui-storybook = { path = "../../.." }

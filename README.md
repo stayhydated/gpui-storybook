@@ -9,8 +9,8 @@ GPUI Storybook gives application developers a searchable gallery
 for developing, inspecting, and exercising GPUI components outside
 the rest of their application.
 
-Requires Rust 1.100 or newer across the workspace. This checkout pins GPUI Kit
-and Frame Capture from Git and uses standalone GPUI 0.3.0. Live MCP
+Requires Rust 1.100 or newer across the workspace. This checkout uses GPUI Kit
+1.0.0 with standalone GPUI 0.3.0 and pins Frame Capture from Git. Live MCP
 sessions support Linux, macOS and Windows.
 
 ## Overview

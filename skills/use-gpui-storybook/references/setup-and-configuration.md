@@ -2,8 +2,8 @@
 
 ## Startup sequence
 
-Use the workspace's pinned `gpui-kit` Git revision throughout the application.
-The registry Kit 0.13.0 does not include the driver.
+Use the workspace's registry `gpui-kit` 1.0.0 throughout the application.
+It includes the optional driver and uses standalone GPUI 0.3.0.
 
 Use the facade's startup order:
 

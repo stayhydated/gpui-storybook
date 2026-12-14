@@ -7,7 +7,7 @@
 developers building a custom GPUI Storybook host. Applications using the
 standard initialization and discovery flow should use [`gpui-storybook`][facade].
 
-Requires Rust 1.100 or newer and the workspace Git pin of GPUI Kit.
+Requires Rust 1.100 or newer and GPUI Kit 1.0.0.
 
 ## Overview
 

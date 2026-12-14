@@ -3,7 +3,7 @@
 `gpui-storybook-example-story` demonstrates `#[story]` registrations for
 previews that own GPUI state, focus, actions, lifecycle, or custom wrapper UI.
 
-Requires Rust 1.100 or newer, the workspace Git pin of GPUI Kit, and a native GPUI display for the
+Requires Rust 1.100 or newer, GPUI Kit 1.0.0, and a native GPUI display for the
 interactive gallery. This example package is not published.
 
 ## Overview

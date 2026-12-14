@@ -4,7 +4,6 @@ unmaintained = "workspace"
 
 [sources]
 allow-git = [
-  "https://github.com/longbridge/gpui-kit",
   "https://github.com/stayhydated/frame-capture",
   "https://github.com/DioxusLabs/components",
   "https://github.com/stayhydated/shared",

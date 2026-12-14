@@ -14,14 +14,13 @@ You need:
 - compatible versions of GPUI Kit and the Fluent integration crates.
 
 For the Git checkout and native driver, use Rust 1.100, standalone GPUI 0.3.0,
-iso-types 0.3, and the es-fluent 0.23 family. Match the Git revision below
-in every dependency that exchanges GPUI types. The published Kit 0.13.0
-predates the driver and uses a different GPUI backend.
+iso-types 0.3, and the es-fluent 0.23 family. Use the same GPUI Kit 1.0.0
+release in every dependency that exchanges GPUI types. It includes the optional
+driver and uses the standalone GPUI backend.
 
 ```toml
 [workspace.dependencies]
-gpui-kit = { git = "https://github.com/longbridge/gpui-kit", rev = "5b27044858b2c29dfc3dfaccd119e474b8625738" }
-
+gpui-kit = "=1.0.0"
 ```
 
 ## Add the Storybook package dependencies
