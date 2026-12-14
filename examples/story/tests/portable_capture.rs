@@ -3,7 +3,7 @@
 //! The runner renders through `gpui_platform::current_headless_renderer`, which
 //! needs no display server or compositor: Linux uses the Wgpu platform renderer
 //! (hardware or Mesa software adapter) and macOS uses the Metal headless
-//! renderer. Windows has no headless renderer in the pinned `gpui-pre` stack,
+//! renderer. Windows has no headless renderer in the pinned GPUI 0.3.0 stack,
 //! so this test only runs on the supported capture platforms.
 
 #![cfg(any(target_os = "linux", target_os = "macos"))]

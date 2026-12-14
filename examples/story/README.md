@@ -3,7 +3,7 @@
 `gpui-storybook-example-story` demonstrates `#[story]` registrations for
 previews that own GPUI state, focus, actions, lifecycle, or custom wrapper UI.
 
-Requires Rust 1.100 or newer, GPUI Kit 0.12.0, and a native GPUI display for the
+Requires Rust 1.100 or newer, GPUI Kit 1.0, and a native GPUI display for the
 interactive gallery. This example package is not published.
 
 ## Overview
@@ -45,4 +45,4 @@ For MCP sessions, Linux uses `gpui-storybook-launch` and a private Fakeland comp
 On Linux with Fakeland and Vulkan software rendering available, run
 `just wayland-capture-test`. The isolated compositor test captures the story at
 four window sizes and checks that the PNG contains story content rather than
-workbench controls. This branch pins the matching GPUI Pre Wayland backends.
+workbench controls. This branch pins the matching GPUI Wayland backends.

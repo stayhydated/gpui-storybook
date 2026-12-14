@@ -36,15 +36,15 @@ console_error_panic_hook = "0.1.7"
 darling = "0.24.1"
 derive_more = "2.1.1"
 dioxus = { default-features = false, version = "0.7.10" }
-es-fluent = "=0.22.0"
-es-fluent-build = "=0.22.0"
-es-fluent-manager-core = "=0.22.0"
-es-fluent-manager-embedded = "=0.22.0"
+es-fluent = "=0.23.0"
+es-fluent-build = "=0.23.0"
+es-fluent-manager-core = "=0.23.0"
+es-fluent-manager-embedded = "=0.23.0"
 fluent-langneg = "=0.14.2"
 frame-capture = "0.3.0"
-gpui = { package = "gpui-pre", version = "=0.3.15" }
-gpui-es-fluent = "0.6.0"
-gpui-kit = "=0.12.0"
+gpui = "=0.3.0"
+gpui-es-fluent = "0.8.0"
+gpui-kit = "=1.0.0"
 gpui-storybook = { path = "crates/gpui-storybook", version = "0.10.0" }
 gpui-storybook-automation = { path = "crates/gpui-storybook-automation", version = "0.10.0" }
 gpui-storybook-automation-gpui = { path = "crates/gpui-storybook-automation-gpui", version = "0.10.0" }
@@ -60,13 +60,14 @@ gpui_platform = { features = [
   "x11",
   "wayland",
   "runtime_shaders",
-], package = "gpui-pre-platform", version = "=0.3.15" }
-gpui_wgpu = { features = [ "font-kit" ], package = "gpui-pre-wgpu", version = "=0.3.15" }
+], version = "=0.3.0" }
+gpui_platform_linux = { default-features = false, version = "=0.3.0" }
+gpui_wgpu = { features = [ "font-kit" ], package = "gpui_renderer_wgpu", version = "=0.3.0" }
 heck = "0.5.0"
 image = { default-features = false, features = [ "png" ], version = "0.25.10" }
 insta = "1.49.0"
 inventory = "0.3.25"
-iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.2.0" }
+iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.3.0" }
 koruma = "0.14.0"
 libc = "0.2.191"
 prettyplease = "0.3.0"
@@ -74,7 +75,6 @@ proc-macro2 = "1.0.107"
 proptest = "1.12.0"
 quote = "1.0.47"
 read-fonts = "0.47.0"
-reqwest_client = { package = "gpui-pre-reqwest-client", version = "=0.3.15" }
 rmcp = "3.13.0"
 rust-embed = "8.14.0"
 schemars = "1.2.3"
@@ -138,8 +138,7 @@ codegen-units = 1
 lto = "thin"
 opt-level = 3
 
-# Same-device Wayland window capture backends for GPUI Pre 0.3.15.
+# Same-device Wayland capture for GPUI 0.3, using the application's native atlas.
 [patch.crates-io]
-gpui-pre-linux = { git = "https://github.com/stayhydated/zed", rev = "0f4ff047da06ffae60641a26bc8643a10026f686" }
-gpui-pre-platform = { git = "https://github.com/stayhydated/zed", rev = "0f4ff047da06ffae60641a26bc8643a10026f686" }
-gpui-pre-wgpu = { git = "https://github.com/stayhydated/zed", rev = "0f4ff047da06ffae60641a26bc8643a10026f686" }
+gpui_platform_linux = { git = "https://github.com/stayhydated/gpui-storybook", rev = "aa607fdf644df2325f5887681a20ee00da5b4947" }
+gpui_renderer_wgpu = { git = "https://github.com/stayhydated/gpui-storybook", rev = "aa607fdf644df2325f5887681a20ee00da5b4947" }

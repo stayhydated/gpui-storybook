@@ -10,7 +10,7 @@ for developing, inspecting, and exercising GPUI components outside
 the rest of their application.
 
 Requires Rust 1.100 or newer across the workspace. Native applications use
-GPUI Kit 0.12.0. Capture integrations target `gpui-pre =0.3.15`. Live MCP
+GPUI Kit 1.0. Capture integrations target `gpui =0.3.0`. Live MCP
 sessions support Linux and macOS, and the Fakeland launcher is Linux-only.
 
 ## Overview
@@ -26,10 +26,10 @@ Live captures size the story canvas to desktop, tablet, mobile, or explicit
 pixel dimensions and crop gallery chrome from the PNG.
 
 Published GPUI supports portable headless capture on Linux and macOS. Live
-Wayland window capture requires consumer-owned backend patches from the
-[Zed capture fork](https://github.com/stayhydated/zed/tree/wayland-render-image).
-Use a revision compatible with the application’s pinned GPUI packages. Live
-macOS capture uses the native renderer.
+Wayland window capture requires both backend patches in the [Wayland
+workspace manifest](https://github.com/stayhydated/gpui-storybook/blob/wayland-render-image/Cargo.toml).
+Apply them in the consuming workspace root. Live macOS capture uses the native
+renderer.
 
 ## Crates
 

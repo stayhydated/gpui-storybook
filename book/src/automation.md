@@ -9,11 +9,17 @@ gallery view attaches the automation controller installed by
 
 ## Pin the Wayland capture backends
 
-The [Wayland branch manifest][wayland-manifest] pins the three GPUI Pre 0.3.15
-backend packages to the same Zed fork revision for GPUI Kit 0.12. Copy its
-`[patch.crates-io]` entries into your application workspace root and commit the
-resolved `Cargo.lock`. Cargo does not inherit patches from dependencies. Keep
-the remaining GPUI packages on the published 0.3.15 snapshot.
+The [Wayland branch manifest][wayland-manifest] pairs GPUI Kit 1.0 with
+`gpui_platform_linux` and `gpui_renderer_wgpu` at one patched GPUI 0.3.0
+revision. Copy both `[patch.crates-io]` entries into your application
+workspace root and commit the resolved `Cargo.lock`. Cargo does not inherit
+patches from dependencies. Keep `gpui` and `gpui_platform` on crates.io
+0.3.0 so the application and Kit share one set of types.
+
+The Storybook capture feature enables the Linux backend's `test-support`
+hook. The window renders to a texture on its own GPU device, so the existing
+glyph and image atlas remains valid. A standalone headless renderer cannot
+read a live window's scene with a different atlas.
 
 On the `wayland-render-image` branch, `just wayland-capture-test` verifies
 startup capture at desktop, tablet, mobile, and custom sizes on a private

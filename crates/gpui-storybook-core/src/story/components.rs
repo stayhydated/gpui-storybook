@@ -7,7 +7,7 @@ use gpui_kit::{
 };
 
 use serde::{Deserialize, Serialize};
-use std::{borrow::Borrow, rc::Rc};
+use std::rc::Rc;
 
 type StoryRecreateFn = fn(
     &mut Window,

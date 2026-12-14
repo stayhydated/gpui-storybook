@@ -100,22 +100,17 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn title_bar_builds_default_and_custom_content(cx: &mut App) {
-        init_test_globals(cx);
-        let custom: gpui_kit::WindowHandle<AppTitleBar> = cx
-            .open_window(Default::default(), |window, cx| {
-                cx.new(|cx| {
-                    AppTitleBar::new(
-                        "Storybook",
-                        StorybookWindowUi::new()
-                            .with_title_bar_items(|_, _| div().child("Initial")),
-                        window,
-                        cx,
-                    )
-                    .child(|_, _| div().child("Override"))
-                })
-            })
-            .expect("custom title bar should open");
+    fn title_bar_builds_default_and_custom_content(cx: &mut gpui_kit::TestAppContext) {
+        cx.update(init_test_globals);
+        let custom = cx.add_window(|window, cx| {
+            AppTitleBar::new(
+                "Storybook",
+                StorybookWindowUi::new().with_title_bar_items(|_, _| div().child("Initial")),
+                window,
+                cx,
+            )
+            .child(|_, _| div().child("Override"))
+        });
         custom
             .update(cx, |title_bar, _, _| {
                 assert_ne!(
@@ -125,11 +120,9 @@ mod tests {
             })
             .expect("custom title bar should update");
 
-        let default: gpui_kit::WindowHandle<AppTitleBar> = cx
-            .open_window(Default::default(), |window, cx| {
-                cx.new(|cx| AppTitleBar::new("Storybook", StorybookWindowUi::default(), window, cx))
-            })
-            .expect("default title bar should open");
+        let default = cx.add_window(|window, cx| {
+            AppTitleBar::new("Storybook", StorybookWindowUi::default(), window, cx)
+        });
         default
             .update(cx, |title_bar, window, cx| {
                 let _ = (title_bar.child.clone())(window, cx);

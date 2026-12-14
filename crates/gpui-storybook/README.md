@@ -7,7 +7,7 @@
 GPUI component gallery with typed controls, scoped actions,
 themes, viewports, and repeatable scenarios with bounded semantic readiness.
 
-Requires Rust 1.100 or newer and GPUI Kit 0.12.0. The optional `mcp` feature
+Requires Rust 1.100 or newer and GPUI Kit 1.0. The optional `mcp` feature
 supports Linux and macOS; other targets reject that feature.
 
 ## Overview
@@ -29,7 +29,7 @@ dimensions and crop gallery chrome from the PNG.
 
 Portable headless captures work on Linux and macOS with the published GPUI
 stack. Linux MCP sessions use a private Fakeland display. For live Wayland
-window capture, apply the GPUI Pre 0.3.15 backend
+window capture, apply the GPUI 0.3.0 backend
 patches from the [`wayland-render-image` branch][wayland-patches]. Live macOS
 capture uses the native renderer.
 

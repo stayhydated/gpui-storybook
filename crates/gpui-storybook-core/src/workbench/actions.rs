@@ -14,12 +14,13 @@ pub(super) fn is_story_scoped_action(
     action_scope_focus: &FocusHandle,
     storybook_focus: &FocusHandle,
     window: &Window,
+    cx: &App,
 ) -> bool {
     // Both handles share the Storybook shell path. The story scope handle is an
     // explicit root scope rather than the story's primary (possibly nested)
     // interaction focus, so child-control actions never enter this set.
-    window.is_action_available_in(action, action_scope_focus)
-        && !window.is_action_available_in(action, storybook_focus)
+    window.is_action_available_in(action, action_scope_focus, cx)
+        && !window.is_action_available_in(action, storybook_focus, cx)
 }
 
 pub(super) fn story_scoped_actions(
@@ -33,7 +34,13 @@ pub(super) fn story_scoped_actions(
         .iter()
         .filter_map(|name| cx.build_action(name, None).ok())
         .filter(|action| {
-            is_story_scoped_action(action.as_ref(), action_scope_focus, storybook_focus, window)
+            is_story_scoped_action(
+                action.as_ref(),
+                action_scope_focus,
+                storybook_focus,
+                window,
+                cx,
+            )
         })
         .collect::<Vec<_>>();
     actions.sort_by_key(|action| action.name());

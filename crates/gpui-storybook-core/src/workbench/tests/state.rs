@@ -19,27 +19,24 @@ fn workbench_tabs_have_stable_persisted_indices() {
 #[gpui_kit::test]
 fn grouped_story_select_targets_one_concrete_variant(cx: &mut TestAppContext) {
     cx.update(gpui_kit::init);
-    let window = cx.update(|cx| {
-        cx.open_window(Default::default(), |window, cx| {
-            let mut variant = |description: &str, klass: &str, cx: &mut App| {
-                cx.new(|cx| {
-                    let mut story = StoryContainer::new(window, cx);
-                    story.name = "Button".into();
-                    story.description = description.to_owned().into();
-                    story.story_klass = Some(klass.to_owned().into());
-                    story
-                })
-            };
-            let primary = variant("Primary variant", "PrimaryButtonStory", cx);
-            let danger = variant("Danger variant", "DangerButtonStory", cx);
-            let group = StoryContainer::variant_group("Button", vec![primary, danger], window, cx);
-            let state = cx.new(|cx| WorkbenchState::new(None, cx));
-            state.update(cx, |state, cx| {
-                state.set_active_story(Some(group), cx);
-            });
-            cx.new(|cx| StoryWorkbench::new(state, WorkbenchTab::Controls, window, cx))
-        })
-        .expect("grouped workbench window should open")
+    let window = cx.add_window(|window, cx| {
+        let mut variant = |description: &str, klass: &str, cx: &mut App| {
+            cx.new(|cx| {
+                let mut story = StoryContainer::new(window, cx);
+                story.name = "Button".into();
+                story.description = description.to_owned().into();
+                story.story_klass = Some(klass.to_owned().into());
+                story
+            })
+        };
+        let primary = variant("Primary variant", "PrimaryButtonStory", cx);
+        let danger = variant("Danger variant", "DangerButtonStory", cx);
+        let group = StoryContainer::variant_group("Button", vec![primary, danger], window, cx);
+        let state = cx.new(|cx| WorkbenchState::new(None, cx));
+        state.update(cx, |state, cx| {
+            state.set_active_story(Some(group), cx);
+        });
+        StoryWorkbench::new(state, WorkbenchTab::Controls, window, cx)
     });
     let mut visual_cx = VisualTestContext::from_window(window.into(), cx);
     let workbench = window

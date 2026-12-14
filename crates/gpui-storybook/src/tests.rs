@@ -368,8 +368,9 @@ async fn readiness_installs_live_automation_before_the_caller_constructs_a_windo
         cx.open_window(Default::default(), |window, cx| {
             gpui_storybook_core::gallery::Gallery::view(Vec::new(), None, window, cx)
         })
-        .expect("caller should be able to create a window after readiness")
-    });
+    })
+    .await
+    .expect("caller should be able to create a window after readiness");
     assert_eq!(cx.windows().len(), 1);
 
     let error = automation

@@ -28,7 +28,7 @@ Gallery captures wait for the requested story canvas dimensions and exclude gall
 chrome from the PNG. Explicit paired dimensions override named viewports.
 
 Linux launch commands use `gpui-storybook-launch` and a private Fakeland session.
-For live Wayland window capture on GPUI Kit 0.12, apply the GPUI Pre 0.3.15
+For live Wayland window capture on GPUI Kit 1.0, apply the GPUI 0.3.0
 backend patches from the [`wayland-render-image` branch][wayland-patches].
 Use `gpui-storybook-test` for portable headless captures on Linux.
 macOS uses GPUI's native image renderer. Logs belong on standard error so the

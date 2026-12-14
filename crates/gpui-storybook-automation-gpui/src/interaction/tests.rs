@@ -182,27 +182,32 @@ fn dynamic_target_story_snapshot() -> StorySnapshot {
     }
 }
 
+fn harness_window(cx: &mut gpui_kit::TestAppContext) -> gpui::WindowHandle<InteractionHarness> {
+    cx.add_window(|_, cx| InteractionHarness {
+        focus_handle: cx.focus_handle().tab_stop(true),
+        text: String::new(),
+        clicks: 0,
+        hovered: false,
+        action_value: 0,
+        events: Vec::new(),
+        semantic_value: None,
+    })
+}
+
 async fn run_dynamic_target_interaction(
     target_visible: bool,
     request_id: u64,
     cx: &mut gpui_kit::TestAppContext,
 ) -> (StoryInteractionSnapshot, usize, usize, bool) {
+    let window = cx.add_window(|_, cx| DynamicTargetHarness {
+        focus_handle: cx.focus_handle().tab_stop(true),
+        target_visible,
+        target_on_right: false,
+        target_clicks: 0,
+        decoy_clicks: 0,
+    });
     let (window, harness, receiver, pending) = cx.update(|cx| {
-        let mut harness = None;
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                let entity = cx.new(|cx| DynamicTargetHarness {
-                    focus_handle: cx.focus_handle().tab_stop(true),
-                    target_visible,
-                    target_on_right: false,
-                    target_clicks: 0,
-                    decoy_clicks: 0,
-                });
-                harness = Some(entity.clone());
-                entity
-            })
-            .expect("dynamic target test window should open");
-        let harness = harness.expect("dynamic target harness should be created");
+        let harness = window.entity(cx).unwrap();
         let (response, receiver) = oneshot::channel();
         let pending = cx
             .update_window(window.into(), |_, window, cx| {
@@ -388,24 +393,9 @@ fn action_discovery_and_batch_preparation_use_registered_schemas(cx: &mut App) {
 async fn postcondition_retries_a_missing_value_until_it_is_rendered(
     cx: &mut gpui_kit::TestAppContext,
 ) {
+    let window = harness_window(cx);
     let (window, harness, receiver, progress, pending) = cx.update(|cx| {
-        let mut harness = None;
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                let entity = cx.new(|cx| InteractionHarness {
-                    focus_handle: cx.focus_handle().tab_stop(true),
-                    text: String::new(),
-                    clicks: 0,
-                    hovered: false,
-                    action_value: 0,
-                    events: Vec::new(),
-                    semantic_value: None,
-                });
-                harness = Some(entity.clone());
-                entity
-            })
-            .expect("postcondition test window should open");
-        let harness = harness.expect("harness should be created");
+        let harness = window.entity(cx).unwrap();
         let (response, receiver) = oneshot::channel();
         let progress = Arc::new(AtomicUsize::new(1));
         let pending = Arc::new(AtomicBool::new(true));
@@ -480,20 +470,8 @@ async fn postcondition_retries_a_missing_value_until_it_is_rendered(
 
 #[gpui_kit::test]
 async fn postcondition_timeout_preserves_dispatched_progress(cx: &mut gpui_kit::TestAppContext) {
+    let window = harness_window(cx);
     let (window, receiver, progress, pending) = cx.update(|cx| {
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                cx.new(|cx| InteractionHarness {
-                    focus_handle: cx.focus_handle().tab_stop(true),
-                    text: String::new(),
-                    clicks: 0,
-                    hovered: false,
-                    action_value: 0,
-                    events: Vec::new(),
-                    semantic_value: None,
-                })
-            })
-            .expect("postcondition test window should open");
         let (response, receiver) = oneshot::channel();
         let progress = Arc::new(AtomicUsize::new(1));
         let pending = Arc::new(AtomicBool::new(true));
@@ -550,24 +528,9 @@ async fn postcondition_timeout_preserves_dispatched_progress(cx: &mut gpui_kit::
 async fn executor_dispatches_unicode_actions_pointer_and_frame_waits_in_process(
     cx: &mut gpui_kit::TestAppContext,
 ) {
+    let window = harness_window(cx);
     let (window, harness, receiver, pending) = cx.update(|cx| {
-        let mut harness = None;
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                let entity = cx.new(|cx| InteractionHarness {
-                    focus_handle: cx.focus_handle().tab_stop(true),
-                    text: String::new(),
-                    clicks: 0,
-                    hovered: false,
-                    action_value: 0,
-                    events: Vec::new(),
-                    semantic_value: None,
-                });
-                harness = Some(entity.clone());
-                entity
-            })
-            .expect("interaction test window should open");
-        let harness = harness.expect("harness should be created");
+        let harness = window.entity(cx).unwrap();
         let (response, receiver) = oneshot::channel();
         let pending = cx
             .update_window(window.into(), |_, window, cx| {
@@ -697,20 +660,8 @@ async fn semantic_target_uses_its_latest_bounds_at_dispatch(cx: &mut gpui_kit::T
 
 #[gpui_kit::test]
 async fn executor_rejects_an_unrendered_route_without_dispatch(cx: &mut gpui_kit::TestAppContext) {
+    let window = harness_window(cx);
     let (window, receiver, progress, pending) = cx.update(|cx| {
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                cx.new(|cx| InteractionHarness {
-                    focus_handle: cx.focus_handle().tab_stop(true),
-                    text: String::new(),
-                    clicks: 0,
-                    hovered: false,
-                    action_value: 0,
-                    events: Vec::new(),
-                    semantic_value: None,
-                })
-            })
-            .expect("interaction test window should open");
         let (response, receiver) = oneshot::channel();
         let progress = Arc::new(AtomicUsize::new(0));
         let pending = Arc::new(AtomicBool::new(true));
@@ -771,24 +722,9 @@ async fn executor_rejects_an_unrendered_route_without_dispatch(cx: &mut gpui_kit
 
 #[gpui_kit::test]
 async fn capture_failure_reports_partial_dispatch_without_retry(cx: &mut gpui_kit::TestAppContext) {
+    let window = harness_window(cx);
     let (window, harness, receiver, progress, pending) = cx.update(|cx| {
-        let mut harness = None;
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                let entity = cx.new(|cx| InteractionHarness {
-                    focus_handle: cx.focus_handle().tab_stop(true),
-                    text: String::new(),
-                    clicks: 0,
-                    hovered: false,
-                    action_value: 0,
-                    events: Vec::new(),
-                    semantic_value: None,
-                });
-                harness = Some(entity.clone());
-                entity
-            })
-            .expect("interaction test window should open");
-        let harness = harness.expect("harness should be created");
+        let harness = window.entity(cx).unwrap();
         let (response, receiver) = oneshot::channel();
         let progress = Arc::new(AtomicUsize::new(0));
         let pending = Arc::new(AtomicBool::new(true));
@@ -940,24 +876,9 @@ fn start_semantic_wait(
     provider: Rc<dyn InteractionCaptureProvider>,
     cx: &mut gpui_kit::TestAppContext,
 ) -> SemanticWaitTest {
+    let window = harness_window(cx);
     cx.update(|cx| {
-        let mut harness = None;
-        let window = cx
-            .open_window(Default::default(), |_, cx| {
-                let entity = cx.new(|cx| InteractionHarness {
-                    focus_handle: cx.focus_handle().tab_stop(true),
-                    text: String::new(),
-                    clicks: 0,
-                    hovered: false,
-                    action_value: 0,
-                    events: Vec::new(),
-                    semantic_value: None,
-                });
-                harness = Some(entity.clone());
-                entity
-            })
-            .expect("semantic wait test window should open");
-        let harness = harness.expect("harness should be created");
+        let harness = window.entity(cx).unwrap();
         let (response, receiver) = oneshot::channel();
         let progress = Arc::new(AtomicUsize::new(0));
         let pending = Arc::new(AtomicBool::new(true));
