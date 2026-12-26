@@ -122,8 +122,9 @@ static ORDERED_SECOND: __registry::StoryEntry = __registry::StoryEntry::new(
 );
 
 static ORDERED_FIRST_ALPHA: __registry::StoryEntry = __registry::StoryEntry::new(
-    "component-example-AStory",
-    "AStory",
+    // Sort after ZStory by name, but before it by section at the same rank.
+    "component-example-ZuluStory",
+    "ZuluStory",
     Some("Alpha"),
     Some(1),
     unused_create_fn,

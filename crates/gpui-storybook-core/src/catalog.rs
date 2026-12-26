@@ -189,6 +189,7 @@ impl StoryCatalog {
                 .then_with(|| left.source.crate_name.cmp(&right.source.crate_name))
                 .then_with(|| left.source.file.cmp(&right.source.file))
                 .then_with(|| left.source.line.cmp(&right.source.line))
+                .then_with(|| left.source.crate_dir.cmp(&right.source.crate_dir))
                 .then_with(|| left.docs.cmp(&right.docs))
                 .then_with(|| {
                     serde_json::to_string(&left.controls)
@@ -367,6 +368,23 @@ mod tests {
             catalog.entries()[1].controls[0].kind,
             StaticControlKind::Checkbox
         );
+    }
+
+    #[test]
+    fn duplicate_keys_from_different_manifest_directories_have_stable_json() {
+        let other = StoryEntry::new(
+            "catalog-AStory",
+            "AStory",
+            None,
+            None,
+            unused_create_fn,
+            StoryRegistrationSource::new("catalog", "/other/catalog", "src/a.rs", 4),
+        );
+        let forward = StoryCatalog::from_entries([&FIRST_ENTRY, &other]);
+        let reverse = StoryCatalog::from_entries([&other, &FIRST_ENTRY]);
+
+        assert_eq!(forward.entries().len(), 2);
+        assert_eq!(forward.to_json().unwrap(), reverse.to_json().unwrap());
     }
 
     #[test]

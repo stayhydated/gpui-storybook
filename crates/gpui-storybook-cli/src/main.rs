@@ -3,7 +3,7 @@
 use anyhow::{Context as _, Result, bail, ensure};
 use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use clap::{Parser, Subcommand};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::{
     fs,
     io::{BufRead as _, BufReader, Write as _},
@@ -143,6 +143,8 @@ impl Session {
         for name in [
             "FRAME_CAPTURE_ROUTE",
             "FRAME_CAPTURE_PATH",
+            "WGPU_CAPTURE_ROUTE",
+            "WGPU_CAPTURE_PATH",
             "GPUI_KIT_DRIVER",
             "GPUI_STORYBOOK_PREVIEW",
             "GPUI_STORYBOOK_ARTIFACTS",
@@ -222,9 +224,15 @@ impl Session {
             return Ok(result.clone());
         }
     }
-    fn call(&mut self, name: &str, mut args: Value) -> Result<Value> {
-        let fields = args.as_object_mut().context("expected object")?;
+    fn call(&mut self, name: &str, args: Value) -> Result<Value> {
+        let Value::Object(mut fields) = args else {
+            bail!("expected object");
+        };
+        // Only typed commands use null to represent absent CLI options.
         fields.retain(|_, v| !v.is_null());
+        self.call_raw(name, fields)
+    }
+    fn call_raw(&mut self, name: &str, args: Map<String, Value>) -> Result<Value> {
         let name = format!("storybook_{}", name.trim_start_matches("storybook_"));
         let result = self.rpc("tools/call", json!({"name":name,"arguments":args}))?;
         result
@@ -394,7 +402,7 @@ fn main() -> Result<()> {
         Operation::Record{story,scenario,path,frames,fps}=>session.call("record_scenario",json!({"story_key":story,"scenario_key":scenario,"output_path":path,"frames":frames,"fps":fps})),
         Operation::Compare{expected,actual,diff,tolerance,max_pixels}=>session.call("compare",json!({"actual_path":actual,"expected_path":expected,"diff_path":diff,"tolerance":tolerance,"max_different_pixels":max_pixels})),
         Operation::Review{directory,baselines,tolerance,max_pixels,..}=>session.review(&directory,baselines.as_deref(),tolerance,max_pixels),
-        Operation::Call{tool,arguments}=>session.call(&tool,serde_json::from_str(&arguments)?),
+        Operation::Call{tool,arguments}=>session.call_raw(&tool,serde_json::from_str(&arguments)?),
         Operation::Replay{story,file}=>{
             let descriptor:Value=serde_json::from_slice(&fs::read(file)?)?;
             let steps=descriptor["steps"].as_array().context("missing scenario steps")?.iter().map(|step|&step["step"]).collect::<Vec<_>>();

@@ -103,7 +103,7 @@ unexecuted or failed checks.
 |---|---|
 | Markdown | `rumdl check` with the edited paths |
 | Repository quality | `just quality` with the versioned CI tools installed and Docker available |
-| Facade features | `bash scripts/check-features.sh <selection>` with `default`, `no-default`, `macros`, `inspector`, `performance`, `capture`, or `mcp` |
+| Facade features | `bash scripts/check-features.sh <selection>` with `default`, `no-default`, `macros`, `inspector`, `performance`, `driver`, `capture`, `video`, or `mcp` |
 | Publishable packages | `cargo publish --workspace --dry-run --locked` |
 | Dependency policy | `cargo deny --workspace --locked --all-features check advisories sources` |
 | Book or LLM text | `cargo xtask build book` and `cargo xtask build llms-txt` |
@@ -118,8 +118,8 @@ unexecuted or failed checks.
 example packages; `just clippy` and `just test` include them. `just web-build`
 assembles all publication artifacts.
 
-CI tests all features on Linux. On macOS it excludes the Linux-only launcher;
-on Windows it uses default features and excludes the launcher and MCP crate.
+CI tests all features on Linux, macOS, and Windows. The macOS and Windows
+jobs exclude the Linux-only launcher.
 Use the matching platform scope when reproducing those jobs.
 
 The dependency policy checks unmaintained advisories for immediate normal,

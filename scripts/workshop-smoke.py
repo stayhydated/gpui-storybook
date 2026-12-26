@@ -13,7 +13,10 @@ def verify(host, folder):
     env = dict(os.environ, GPUI_KIT_DRIVER="socket:" + path, GPUI_STORYBOOK_HEADLESS="1",
                GPUI_STORYBOOK_MCP_ALLOW_INTERACTION="1", GPUI_STORYBOOK_MCP_STDIO="1",
                GPUI_KIT_DRIVER_SIZE="1440x1000", GPUI_STORYBOOK_ARTIFACTS=str(folder))
-    for name in ("GPUI_STORYBOOK_PREVIEW", "FRAME_CAPTURE_ROUTE", "FRAME_CAPTURE_PATH"):
+    for name in (
+        "GPUI_STORYBOOK_PREVIEW", "FRAME_CAPTURE_ROUTE", "FRAME_CAPTURE_PATH",
+        "WGPU_CAPTURE_ROUTE", "WGPU_CAPTURE_PATH",
+    ):
         env.pop(name, None)
     proc = subprocess.Popen([host], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
     serial = 0
