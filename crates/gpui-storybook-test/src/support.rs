@@ -30,16 +30,39 @@ pub(super) fn output_aliases_baseline(
         path: output.to_path_buf(),
         message: error.to_string(),
     };
-    // File identity also catches hard links. When a file does not exist yet,
-    // compare absolute names so a check cannot create its own missing baseline.
+    // File identity also catches hard links. Missing PNGs need a path comparison
+    // before writing the output can create the very baseline we want to check.
     match same_file::is_same_file(output, baseline) {
         Ok(same) => Ok(same),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            Ok(std::path::absolute(output).map_err(output_error)?
-                == std::path::absolute(baseline).map_err(output_error)?)
+            Ok(resolved_capture_path(output).map_err(output_error)?
+                == resolved_capture_path(baseline).map_err(output_error)?)
         },
         Err(error) => Err(output_error(error)),
     }
+}
+
+fn resolved_capture_path(path: &Path) -> std::io::Result<PathBuf> {
+    use std::path::Component;
+
+    let mut resolved = PathBuf::new();
+    for component in std::path::absolute(path)?.components() {
+        if component == Component::ParentDir {
+            resolved.pop();
+            continue;
+        }
+        resolved.push(component);
+        // Resolve existing directories before interpreting a subsequent `..`.
+        // create_dir_all will supply any missing directories when writing.
+        if matches!(component, Component::Normal(_)) {
+            match resolved.canonicalize() {
+                Ok(path) => resolved = path,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {},
+                Err(error) => return Err(error),
+            }
+        }
+    }
+    Ok(resolved)
 }
 
 pub(super) fn write_png(path: &Path, image: &RgbaImage) -> Result<(), StorybookTestError> {

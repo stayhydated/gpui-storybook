@@ -131,6 +131,17 @@ fn check_rejects_missing_and_hard_linked_baseline_outputs() {
     check(request.clone());
     assert!(!baseline.exists());
 
+    std::fs::create_dir(directory.path().join("scratch")).unwrap();
+    for alias in ["scratch/../button.png", "new/../button.png"] {
+        request.output_path = Some(directory.path().join(alias));
+        check(request.clone());
+        assert!(!baseline.exists());
+    }
+    assert!(!directory.path().join("new").exists());
+    assert!(
+        !output_aliases_baseline(&directory.path().join("scratch/button.png"), &baseline).unwrap()
+    );
+
     store.update("button", &RgbaImage::new(1, 1)).unwrap();
     let alias = directory.path().join("actual.png");
     std::fs::hard_link(&baseline, &alias).unwrap();
