@@ -591,6 +591,9 @@ impl StorybookAutomation {
 
     /// Hold one lease across the entire suite, including a dispatched case
     /// whose caller disconnected. No failed case is retried.
+    ///
+    /// Duplicate scenario keys within a selected story fail validation before
+    /// any case starts. Separate stories can use the same scenario key.
     pub async fn run_suite(
         &self,
         keys: Option<Vec<String>>,
@@ -608,7 +611,14 @@ impl StorybookAutomation {
             if keys.as_ref().is_some_and(|keys| !keys.contains(&story.key)) {
                 continue;
             }
+            let mut scenario_keys = std::collections::BTreeSet::new();
             for scenario in &story.scenarios {
+                if !scenario_keys.insert(scenario.key.as_str()) {
+                    return Err(StorybookAutomationError::DuplicateScenarioKey {
+                        story_key: story.key.clone(),
+                        scenario_key: scenario.key.clone(),
+                    });
+                }
                 let request = scenario.interaction_request(&story.key);
                 self.capabilities().validate_interaction(&request)?;
                 cases.push((&story.key, &scenario.key, request));

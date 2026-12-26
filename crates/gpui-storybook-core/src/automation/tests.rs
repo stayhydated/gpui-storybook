@@ -180,6 +180,42 @@ fn run_scenario_resolves_descriptor_before_requiring_live_host() {
 }
 
 #[test]
+fn suite_rejects_duplicate_scenario_keys_only_within_selected_stories() {
+    let scenario = StoryScenario::new("focus", "Focus").step(StoryScenarioStep::new(
+        "Next",
+        StoryInteractionStep::FocusNext {},
+    ));
+    let mut button = sample_story("Button", "Button");
+    button.scenarios.push(scenario.clone());
+    let mut table = sample_story("Table", "Table");
+    table.scenarios.push(scenario.clone());
+    let mut menu = sample_story("Menu", "Menu");
+    menu.scenarios = vec![scenario.clone(), scenario];
+    let host = StorybookAutomation::with_stories(vec![button, table, menu]);
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+
+    runtime.block_on(async {
+        assert_eq!(
+            host.run_suite(None).await.unwrap_err(),
+            StorybookAutomationError::DuplicateScenarioKey {
+                story_key: "Menu".into(),
+                scenario_key: "focus".into(),
+            },
+        );
+        assert!(host.changes(0, 0).await.events.is_empty());
+        // The same key in two distinct stories is valid and reaches dispatch.
+        assert_eq!(
+            host.run_suite(Some(vec!["Button".into(), "Table".into()]))
+                .await
+                .unwrap_err(),
+            StorybookAutomationError::NoLiveHost,
+        );
+    });
+}
+
+#[test]
 fn recording_checks_the_enabled_catalog_and_shares_the_mutation_lease() {
     let controller = StorybookAutomation::with_recorder(|request| {
         Ok(StoryRecordingSnapshot {
