@@ -12,6 +12,8 @@ readme = "README.md"
 [[bin]]
 name = "gpui-storybook"
 path = "src/main.rs"
+# The facade owns the shared gpui_storybook Rustdoc output path.
+doc = false
 
 [dependencies]
 anyhow.workspace = true

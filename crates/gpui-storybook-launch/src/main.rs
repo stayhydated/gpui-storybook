@@ -1,20 +1,10 @@
 use gpui_storybook_launch::{FAKELAND_ENV_VAR, LaunchCommand, LaunchOptions};
-use std::{ffi::OsString, process::ExitCode};
+use std::{ffi::OsString, io, process::ExitCode};
 
 fn main() -> ExitCode {
     let args = std::env::args_os().skip(1).collect::<Vec<_>>();
-    if args
-        .iter()
-        .take_while(|arg| *arg != "--")
-        .any(|arg| arg == "--help" || arg == "-h")
-    {
-        print_usage();
-        return ExitCode::SUCCESS;
-    }
-    match parse_args(args)
-        .and_then(|(command, options)| gpui_storybook_launch::run(&command, &options))
-    {
-        Ok(status) => ExitCode::from(status.code().unwrap_or(1).try_into().unwrap_or(1)),
+    match run(&args) {
+        Ok(code) => code,
         Err(error) => {
             eprintln!("gpui-storybook-launch: {error}");
             ExitCode::FAILURE
@@ -22,32 +12,45 @@ fn main() -> ExitCode {
     }
 }
 
-fn parse_args(
-    args: impl IntoIterator<Item = OsString>,
-) -> std::io::Result<(LaunchCommand, LaunchOptions)> {
-    let mut args = args.into_iter();
+fn run(args: &[OsString]) -> io::Result<ExitCode> {
+    let Some((command, options)) = parse_args(args)? else {
+        print_usage();
+        return Ok(ExitCode::SUCCESS);
+    };
+    let status = gpui_storybook_launch::run(&command, &options)?;
+    Ok(ExitCode::from(
+        status.code().unwrap_or(1).try_into().unwrap_or(1),
+    ))
+}
+
+fn parse_args(args: &[OsString]) -> io::Result<Option<(LaunchCommand, LaunchOptions)>> {
+    let (launcher, child) = args.split_once(|arg| arg == "--").unwrap_or((args, &[]));
+    if launcher.iter().any(|arg| arg == "--help" || arg == "-h") {
+        return Ok(None);
+    }
+
+    let mut args = launcher.iter();
     let mut options = LaunchOptions::default();
 
     while let Some(arg) = args.next() {
-        if arg == "--" {
-            let program = args
-                .next()
-                .ok_or_else(|| std::io::Error::other("missing child command after `--`"))?;
-            return Ok((LaunchCommand::new(program, args), options));
-        } else if arg == "--fakeland" {
+        if arg == "--fakeland" {
             let path = args
                 .next()
-                .filter(|path| !path.is_empty() && path != "--")
-                .ok_or_else(|| std::io::Error::other("--fakeland requires an executable path"))?;
-            options.fakeland = Some(path);
+                .filter(|path| !path.is_empty())
+                .ok_or_else(|| io::Error::other("--fakeland requires an executable path"))?;
+            options.fakeland = Some(path.clone());
         } else {
-            return Err(std::io::Error::other(format!(
+            return Err(io::Error::other(format!(
                 "unexpected launcher argument `{}`; put the child command after `--`",
                 arg.to_string_lossy()
             )));
         }
     }
-    Err(std::io::Error::other("missing child command after `--`"))
+    let (program, args) = child
+        .split_first()
+        .filter(|(program, _)| !program.is_empty())
+        .ok_or_else(|| io::Error::other("missing child command after `--`"))?;
+    Ok(Some((LaunchCommand::new(program, args), options)))
 }
 
 fn print_usage() {
@@ -59,6 +62,7 @@ fn print_usage() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::ffi::OsStringExt as _;
 
     #[test]
     fn missing_fakeland_path_does_not_consume_the_child_separator() {
@@ -67,14 +71,15 @@ mod tests {
             vec!["--fakeland", "--", "cargo", "run"],
             vec!["--fakeland", "", "--", "cargo"],
         ] {
-            let error = parse_args(args.into_iter().map(OsString::from)).unwrap_err();
+            let args = args.into_iter().map(OsString::from).collect::<Vec<_>>();
+            let error = parse_args(&args).unwrap_err();
             assert_eq!(error.to_string(), "--fakeland requires an executable path");
         }
     }
 
     #[test]
     fn parser_keeps_child_arguments_after_separator() {
-        let (command, options) = parse_args([
+        let args = [
             OsString::from("--fakeland"),
             OsString::from("/tmp/fakeland"),
             OsString::from("--"),
@@ -82,10 +87,16 @@ mod tests {
             OsString::from("run"),
             OsString::from("--features"),
             OsString::from("mcp"),
-        ])
-        .expect("arguments should parse");
+            OsString::from("--"),
+            OsString::from("--help"),
+            OsString::new(),
+            OsString::from_vec(vec![0xff]),
+        ];
+        let (command, options) = parse_args(&args)
+            .expect("arguments should parse")
+            .expect("child help is not launcher help");
         assert_eq!(command.program(), "cargo");
-        assert_eq!(command.args(), ["run", "--features", "mcp"]);
+        assert_eq!(command.args(), &args[4..]);
         assert_eq!(
             options.fakeland.as_deref(),
             Some(OsString::from("/tmp/fakeland").as_os_str())

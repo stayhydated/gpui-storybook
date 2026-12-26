@@ -555,7 +555,9 @@ A color value contains `h`, `s`, `l`, and `a` numbers. The setter enforces the
 advertised bounds and select options before updating the concrete story entity.
 
 Call `storybook_reset_control` with a `control_key` to reset one value, or with
-an empty object to reset all active-story controls.
+an empty object to reset all active-story controls. Resetting all controls
+checks every default against its advertised type, bounds, and options before
+applying the first change.
 
 For live captures and interaction steps, Storybook checks the whole control
 map against the declared keys, types, bounds, and options before applying

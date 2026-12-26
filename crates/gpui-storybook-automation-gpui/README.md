@@ -5,6 +5,8 @@ Attach automation to an application's existing GPUI root and window through
 revision, readiness, controls, actions, presentation, and fresh fixtures.
 Register compact `EmbeddedRoute` metadata and advertise supported capabilities.
 
+Requires Rust 1.101 or newer and GPUI 0.3.0.
+
 Rendered regions, semantic targets, and public values use the application's
 live state. Each window owns its registry; a new root frame clears stale route
 metadata. Invalidate window regions before replacing a surface.

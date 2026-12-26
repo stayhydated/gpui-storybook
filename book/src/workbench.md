@@ -136,6 +136,9 @@ The derive infers an editor from each marked field:
 Adding `min` or `max` selects a range editor. `step` controls its increment.
 Bounds apply before the value reaches the story entity, so an out-of-range
 automation request fails without changing the preview.
+Keep initial values within the declared bounds and select options.
+**Reset all** checks every default against its control specification before
+applying any of them.
 
 An enum-like control supplies the visible serialized choices and implements
 `Display` and `FromStr`:

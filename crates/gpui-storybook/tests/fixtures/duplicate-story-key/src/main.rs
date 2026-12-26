@@ -1,4 +1,6 @@
-use gpui_kit::{App, AppContext as _, Context, FocusHandle, Focusable, IntoElement, Render, Window};
+use gpui_kit::{
+    App, AppContext as _, Context, FocusHandle, Focusable, IntoElement, Render, Window,
+};
 
 mod first {
     use super::*;

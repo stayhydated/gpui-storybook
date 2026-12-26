@@ -98,63 +98,67 @@ impl Render for StoryWorkbench {
             .on_action(cx.listener(Self::select_option))
             .on_action(cx.listener(Self::select_viewport))
             .size_full()
-            .when(!standalone, |this| this.on_prepaint(move |bounds, window, cx| {
-                let layout = if bounds.size.width >= window.rem_size() * 46. {
-                    WorkbenchLayout::Wide
-                } else if bounds.size.width >= window.rem_size() * 34. {
-                    WorkbenchLayout::Regular
-                } else {
-                    WorkbenchLayout::Compact
-                };
-                if panel.read(cx).layout != layout {
-                    panel.update(cx, |panel, cx| {
-                        panel.layout = layout;
-                        cx.notify();
-                    });
-                }
-            }))
+            .when(!standalone, |this| {
+                this.on_prepaint(move |bounds, window, cx| {
+                    let layout = if bounds.size.width >= window.rem_size() * 46. {
+                        WorkbenchLayout::Wide
+                    } else if bounds.size.width >= window.rem_size() * 34. {
+                        WorkbenchLayout::Regular
+                    } else {
+                        WorkbenchLayout::Compact
+                    };
+                    if panel.read(cx).layout != layout {
+                        panel.update(cx, |panel, cx| {
+                            panel.layout = layout;
+                            cx.notify();
+                        });
+                    }
+                })
+            })
             .bg(cx.theme().background)
             .overflow_hidden()
-            .when(standalone, |this| this.child(
-                v_flex()
-                    .p_3()
-                    .gap_2()
-                    .border_b_1()
-                    .border_color(cx.theme().border)
-                    .when_some(self.variant_selector(), |this, selector| {
-                        this.child(
-                            v_flex()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(cx.theme().muted_foreground)
-                                        .child("Variant"),
-                                )
-                                .child(selector),
-                        )
-                    })
-                    .child(
-                        h_flex().gap_1().flex_wrap().child(
-                            Button::new("workbench-viewport")
-                                .debug_selector(|| "workbench-viewport".to_owned())
-                                .label(presentation.viewport.label())
-                                .xsmall()
-                                .dropdown_menu(move |menu, _, _| {
-                                    StoryViewportPreset::ALL.into_iter().fold(
-                                        menu,
-                                        |menu, viewport| {
-                                            menu.menu_with_check(
-                                                viewport.label(),
-                                                viewport == presentation.viewport,
-                                                Box::new(SelectViewport { viewport }),
-                                            )
-                                        },
+            .when(standalone, |this| {
+                this.child(
+                    v_flex()
+                        .p_3()
+                        .gap_2()
+                        .border_b_1()
+                        .border_color(cx.theme().border)
+                        .when_some(self.variant_selector(), |this, selector| {
+                            this.child(
+                                v_flex()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(cx.theme().muted_foreground)
+                                            .child("Variant"),
                                     )
-                                }),
+                                    .child(selector),
+                            )
+                        })
+                        .child(
+                            h_flex().gap_1().flex_wrap().child(
+                                Button::new("workbench-viewport")
+                                    .debug_selector(|| "workbench-viewport".to_owned())
+                                    .label(presentation.viewport.label())
+                                    .xsmall()
+                                    .dropdown_menu(move |menu, _, _| {
+                                        StoryViewportPreset::ALL.into_iter().fold(
+                                            menu,
+                                            |menu, viewport| {
+                                                menu.menu_with_check(
+                                                    viewport.label(),
+                                                    viewport == presentation.viewport,
+                                                    Box::new(SelectViewport { viewport }),
+                                                )
+                                            },
+                                        )
+                                    }),
+                            ),
                         ),
-                    ),
-            ))
+                )
+            })
             .child(
                 div()
                     .relative()
@@ -162,7 +166,9 @@ impl Render for StoryWorkbench {
                     .min_w_0()
                     .flex_shrink_0()
                     // Keep the scrollbar's bottom hit area below the tab buttons.
-                    .when(standalone, |this| this.pb(gpui_kit::component::scroll::Scrollbar::width()))
+                    .when(standalone, |this| {
+                        this.pb(gpui_kit::component::scroll::Scrollbar::width())
+                    })
                     .debug_selector(|| "workbench-tabs-scroll".to_owned())
                     .on_scroll(cx.listener(Self::scroll_tabs))
                     .child(
@@ -179,26 +185,42 @@ impl Render for StoryWorkbench {
                                 cx.notify();
                             }))
                             .child(
-                                tab(WorkbenchTab::Controls, "Controls", IconName::SlidersHorizontal)
-                                    .debug_selector(|| "workbench-tab-controls".to_owned())
-                                    .when(wide && control_count > 0, |this| this.suffix(count(control_count))),
+                                tab(
+                                    WorkbenchTab::Controls,
+                                    "Controls",
+                                    IconName::SlidersHorizontal,
+                                )
+                                .debug_selector(|| "workbench-tab-controls".to_owned())
+                                .when(wide && control_count > 0, |this| {
+                                    this.suffix(count(control_count))
+                                }),
                             )
                             .child(
                                 tab(WorkbenchTab::Theme, "Theme", IconName::Palette)
                                     .debug_selector(|| "workbench-tab-theme".to_owned()),
                             )
                             .child(
-                                tab(WorkbenchTab::Inspect, "Inspect", IconName::SquareMousePointer)
-                                    .debug_selector(|| "workbench-tab-inspect".to_owned()),
+                                tab(
+                                    WorkbenchTab::Inspect,
+                                    "Inspect",
+                                    IconName::SquareMousePointer,
+                                )
+                                .debug_selector(|| "workbench-tab-inspect".to_owned()),
                             )
                             .child(
-                                tab(WorkbenchTab::Actions, "Actions", IconName::MousePointerClick)
-                                    .debug_selector(|| "workbench-tab-actions".to_owned()),
+                                tab(
+                                    WorkbenchTab::Actions,
+                                    "Actions",
+                                    IconName::MousePointerClick,
+                                )
+                                .debug_selector(|| "workbench-tab-actions".to_owned()),
                             )
                             .child(
                                 tab(WorkbenchTab::Scenarios, "Scenarios", IconName::CirclePlay)
                                     .debug_selector(|| "workbench-tab-scenarios".to_owned())
-                                    .when(wide && scenario_count > 0, |this| this.suffix(count(scenario_count))),
+                                    .when(wide && scenario_count > 0, |this| {
+                                        this.suffix(count(scenario_count))
+                                    }),
                             )
                             .when(cfg!(feature = "performance"), |this| {
                                 #[cfg(feature = "performance")]
@@ -209,15 +231,22 @@ impl Render for StoryWorkbench {
                                 this
                             })
                             .map(|bar| {
-                                #[cfg(feature="capture")]
-                                let bar=bar.child(tab(WorkbenchTab::Visual,"Visual",IconName::Image)
-                                    .debug_selector(||"workbench-tab-visual".to_owned()));
+                                #[cfg(feature = "capture")]
+                                let bar = bar.child(
+                                    tab(WorkbenchTab::Visual, "Visual", IconName::Image)
+                                        .debug_selector(|| "workbench-tab-visual".to_owned()),
+                                );
                                 bar
                             })
-                            .children(self.panels.iter().enumerate().map(|(index,(name,_))|
-                                Tab::new().label(name.clone()).debug_selector(move ||format!("workbench-addon-{index}")))),
+                            .children(self.panels.iter().enumerate().map(|(index, (name, _))| {
+                                Tab::new()
+                                    .label(name.clone())
+                                    .debug_selector(move || format!("workbench-addon-{index}"))
+                            })),
                     )
-                    .when(standalone, |this| this.horizontal_scrollbar(&self.tab_scroll_handle)),
+                    .when(standalone, |this| {
+                        this.horizontal_scrollbar(&self.tab_scroll_handle)
+                    }),
             )
             .when_some(self.last_error.clone(), |this, error| {
                 this.child(
@@ -230,11 +259,20 @@ impl Render for StoryWorkbench {
                 )
             })
             .child(match self.selected_tab {
-                #[cfg(feature="capture")]
-                WorkbenchTab::Visual => div().flex_1().min_h_0().overflow_y_scrollbar()
-                    .child(self.render_visual(cx)).into_any_element(),
-                WorkbenchTab::Extension(index) => div().flex_1().min_h_0().overflow_y_scrollbar()
-                    .when_some(self.panels.get(index),|this,(_,panel)|this.child(panel(&self.state,window,cx)))
+                #[cfg(feature = "capture")]
+                WorkbenchTab::Visual => div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .child(self.render_visual(cx))
+                    .into_any_element(),
+                WorkbenchTab::Extension(index) => div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scrollbar()
+                    .when_some(self.panels.get(index), |this, (_, panel)| {
+                        this.child(panel(&self.state, window, cx))
+                    })
                     .into_any_element(),
                 WorkbenchTab::Controls => div()
                     .flex_1()
@@ -252,7 +290,7 @@ impl Render for StoryWorkbench {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scrollbar()
-                    .child(self.render_inspect(window,cx))
+                    .child(self.render_inspect(window, cx))
                     .into_any_element(),
                 WorkbenchTab::Actions => div()
                     .flex_1()

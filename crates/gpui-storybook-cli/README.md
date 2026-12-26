@@ -4,6 +4,8 @@
 It uses an isolated headless session unless you pass `--native`. The host owns
 its stories, renderer and assets. Each invocation launches one process.
 
+Requires Rust 1.101 or newer to build.
+
 Install from this checkout with `cargo install --locked --path crates/gpui-storybook-cli`.
 Run a matching Storybook host built with its `mcp` feature.
 

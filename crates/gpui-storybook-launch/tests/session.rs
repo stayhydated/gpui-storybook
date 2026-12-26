@@ -1,4 +1,4 @@
-//! Exercises the launcher with an installed compositor and a real Wayland client.
+//! Exercises launcher argument validation and private Wayland sessions.
 
 use std::{
     fs,
@@ -6,6 +6,22 @@ use std::{
     path::Path,
     process::{Command, Stdio},
 };
+
+#[test]
+fn missing_or_empty_child_is_rejected_before_starting_fakeland() {
+    for args in [&["--"][..], &["--", "", "--help"]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_gpui-storybook-launch"))
+            .args(["--fakeland", "/does/not/exist"])
+            .args(args)
+            .output()
+            .expect("start launcher");
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(
+            output.stderr,
+            b"gpui-storybook-launch: missing child command after `--`\n"
+        );
+    }
+}
 
 #[test]
 #[ignore = "requires fakeland and wayland-info"]

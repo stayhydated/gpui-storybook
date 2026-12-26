@@ -7,7 +7,7 @@
 over `SharedAutomationBackend` on Linux, macOS and Windows. Applications normally enable
 it through the [facade's `mcp` feature][facade].
 
-Requires Rust 1.100 or newer and a live GPUI Storybook host.
+Requires Rust 1.101 or newer and a live GPUI Storybook host.
 Depend on this crate directly when owning the MCP server or capture lifecycle.
 
 ## Overview

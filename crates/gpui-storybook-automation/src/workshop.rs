@@ -99,6 +99,14 @@ pub struct WorkshopUpdates {
     pub events: Vec<WorkshopEvent>,
 }
 
+/// Story-local callback history, oldest first. Payloads are supplied by the story.
+#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
+pub struct StoryEvent {
+    pub sequence: u64,
+    pub name: String,
+    pub arguments: serde_json::Value,
+}
+
 /// A pixel changes when any RGBA channel exceeds the tolerance.
 #[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
 pub struct PixelReport {
@@ -180,12 +188,4 @@ mod tests {
         );
         assert!(compare_pixels((&a.0, a.1), (&b, [u32::MAX, u32::MAX]), 0, 0).is_none());
     }
-}
-
-/// Story-local callback history, oldest first. Payloads are supplied by the story.
-#[derive(Clone, Debug, Deserialize, JsonSchema, Serialize)]
-pub struct StoryEvent {
-    pub sequence: u64,
-    pub name: String,
-    pub arguments: serde_json::Value,
 }

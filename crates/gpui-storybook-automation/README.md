@@ -4,6 +4,8 @@
 scenarios, interaction requests, snapshots, validation, and the asynchronous
 `AutomationBackend` interface for automation hosts.
 
+Requires Rust 1.101 or newer.
+
 Hosts own their existing application runtime, thread dispatch, frame readiness,
 and exclusive operation lifetime. Capability discovery controls MCP tool
 exposure and rejects unsupported batches before dispatch. Clients preserve

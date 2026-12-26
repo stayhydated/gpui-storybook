@@ -6,7 +6,7 @@
 session on Linux to exercise the native Wayland platform without a physical
 display. The default offscreen Storybook MCP host runs without a compositor.
 
-Requires Rust 1.100 or newer, Linux, `fakeland` on `PATH`, and a working Wgpu
+Requires Rust 1.101 or newer, Linux, `fakeland` on `PATH`, and a working Wgpu
 adapter for the child GPUI application.
 
 Fakeland supplies frame callbacks. Use the offscreen gallery for PNG capture;
@@ -27,6 +27,10 @@ GPUI_STORYBOOK_MCP_STDIO=1 \
 GPUI_STORYBOOK_HEADLESS=0 \
 gpui-storybook-launch -- cargo run -p gpui-storybook-example-story --features mcp
 ```
+
+The launcher requires a nonempty command after the first `--`. It passes
+subsequent arguments, including `--help` and additional `--` separators, to
+the child unchanged.
 
 The launcher looks up `fakeland` on `PATH`. Set `GPUI_STORYBOOK_FAKELAND`
 or pass `--fakeland PATH` to select an executable. The child inherits standard

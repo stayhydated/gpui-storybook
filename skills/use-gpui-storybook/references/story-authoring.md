@@ -83,7 +83,9 @@ struct ButtonStory {
 
 On a `ComponentStory`, place the same attributes on component fields. The
 generated wrapper obtains reset defaults from `example = ...`, reconstructs the
-example during rendering, and overlays current values.
+example during rendering, and overlays current values. Keep defaults within
+the declared bounds and options. Resetting all controls validates every
+default against its specification before applying changes.
 
 Supported inferred types are `bool`, `i8` through `i64`, `isize`, `u8` through
 `u32`, `usize`, `f32`, `f64`, `String`, `SharedString`, and `Hsla`. Enum-like
