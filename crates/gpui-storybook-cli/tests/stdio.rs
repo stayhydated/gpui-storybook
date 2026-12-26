@@ -1,6 +1,6 @@
 #![cfg(unix)]
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::process::Command;
 
 fn cli() -> Command {
@@ -33,4 +33,17 @@ fn host_does_not_inherit_startup_capture_requests() {
             .arg("list"),
     );
     assert_eq!(result["capture_selectors"], "");
+}
+
+#[test]
+fn raw_calls_preserve_explicit_nulls_and_typed_calls_omit_absent_options() {
+    let arguments = json!({"value_key":"state", "expected":null});
+    let raw = report(cli().args(["call", "wait_for_value", &arguments.to_string()]));
+    assert_eq!(raw["request"]["params"]["arguments"], arguments);
+
+    let typed = report(cli().args(["docs", "Button"]));
+    assert_eq!(
+        typed["request"]["params"]["arguments"],
+        json!({"query":"Button"})
+    );
 }
