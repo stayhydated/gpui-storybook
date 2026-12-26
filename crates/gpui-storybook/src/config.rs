@@ -198,19 +198,16 @@ pub(super) fn compare_resolved_story_entries(
     a: &ResolvedStoryEntry,
     b: &ResolvedStoryEntry,
 ) -> std::cmp::Ordering {
-    match (a.entry.section_order, b.entry.section_order) {
-        (Some(order_a), Some(order_b)) => order_a
-            .cmp(&order_b)
-            .then_with(|| a.entry.name.cmp(&b.entry.name)),
-        (Some(_), None) => std::cmp::Ordering::Less,
-        (None, Some(_)) => std::cmp::Ordering::Greater,
-        (None, None) => match (&a.section, &b.section) {
-            (Some(sec_a), Some(sec_b)) => sec_a
-                .cmp(sec_b)
-                .then_with(|| a.entry.name.cmp(&b.entry.name)),
+    fn missing_last<T: Ord>(a: Option<T>, b: Option<T>) -> std::cmp::Ordering {
+        match (a, b) {
+            (Some(a), Some(b)) => a.cmp(&b),
             (Some(_), None) => std::cmp::Ordering::Less,
             (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => a.entry.name.cmp(&b.entry.name),
-        },
+            (None, None) => std::cmp::Ordering::Equal,
+        }
     }
+
+    missing_last(a.entry.section_order, b.entry.section_order)
+        .then_with(|| missing_last(a.section.as_deref(), b.section.as_deref()))
+        .then_with(|| a.entry.name.cmp(&b.entry.name))
 }
