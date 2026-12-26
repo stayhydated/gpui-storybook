@@ -20,13 +20,17 @@ disable_story = ["ExperimentalCardStory"]
 | `disable_story` | No | Hides exact registered type names |
 
 When `allow` is omitted, only the configuration's own normalized `group` is
-included. Other forms are explicit:
+included. To include every linked group, use a wildcard.
 
 ```toml
-# Include every linked group.
+group = "UI Kit"
 allow = ["*"]
+```
 
-# Include no groups.
+To exclude all groups, use an empty list.
+
+```toml
+group = "UI Kit"
 allow = []
 ```
 
