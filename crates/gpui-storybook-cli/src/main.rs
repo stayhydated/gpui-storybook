@@ -143,6 +143,8 @@ impl Session {
         for name in [
             "FRAME_CAPTURE_ROUTE",
             "FRAME_CAPTURE_PATH",
+            "WGPU_CAPTURE_ROUTE",
+            "WGPU_CAPTURE_PATH",
             "GPUI_KIT_DRIVER",
             "GPUI_STORYBOOK_PREVIEW",
             "GPUI_STORYBOOK_ARTIFACTS",
