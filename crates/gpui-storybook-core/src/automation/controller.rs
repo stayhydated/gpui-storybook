@@ -164,7 +164,9 @@ impl StorybookAutomation {
     }
 
     pub(super) async fn changes(&self, after: u64, timeout_ms: u32) -> WorkshopUpdates {
-        let mut rx = self.updates.subscribe();
+        let rx = self.updates.subscribe();
+        #[cfg(not(target_family = "wasm"))]
+        let mut rx = rx;
         #[cfg(not(target_family = "wasm"))]
         if timeout_ms > 0 && rx.borrow_and_update().back().map_or(0, |e| e.sequence) == after {
             let _ = tokio::time::timeout(

@@ -5,37 +5,68 @@ use rust_embed::RustEmbed;
 
 pub use gpui_kit::assets::Assets as ComponentAssets;
 
-// Kit's default component bundle only contains icons its own widgets use.
+// Kit fetches component icons on demand on the web. Bundle the gallery's icons
+// here so its controls render on the first frame, even when offline.
 gpui_kit::assets::icon_assets!(
     GalleryIcons,
     [
         Activity,
+        AppWindow,
+        ArrowDown,
         ArrowLeft,
         ArrowRight,
-        Star,
-        Command,
-        AppWindow,
+        ArrowUp,
+        Bell,
+        BookOpen,
         Bookmark,
+        Calendar,
+        Check,
+        ChevronDown,
+        ChevronRight,
         CirclePlay,
+        CircleX,
+        Close,
+        Command,
+        Copy,
+        Eye,
+        File,
+        Folder,
+        FolderOpen,
         Grid2x2,
         Grid3x3,
+        Heart,
         Image,
-        Tags,
+        Info,
         Layers,
+        LoaderCircle,
+        Maximize,
+        Minimize,
         Monitor,
         MonitorSmartphone,
+        Moon,
         MousePointerClick,
         PaintBucket,
+        Palette,
         PanelBottom,
         PanelBottomClose,
         PanelBottomOpen,
+        PanelLeftClose,
+        PanelLeftOpen,
+        PanelRight,
+        PanelRightClose,
+        PanelRightOpen,
+        Plus,
         RotateCcw,
         Scan,
+        Search,
         SearchX,
+        Settings2,
         SlidersHorizontal,
         Smartphone,
         SquareMousePointer,
+        Star,
         Tablet,
+        Tags,
     ]
 );
 
@@ -116,6 +147,25 @@ impl AssetSource for Assets {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gallery_controls_have_embedded_icons_before_the_first_frame() {
+        for path in [
+            "icons/panel-left-close.svg",
+            "icons/panel-left-open.svg",
+            "icons/search.svg",
+            "icons/book-open.svg",
+            "icons/copy.svg",
+            "icons/check.svg",
+            "icons/settings-2.svg",
+            "icons/chevron-down.svg",
+        ] {
+            assert!(
+                matches!(GalleryIcons.load(path), Ok(Some(bytes)) if !bytes.is_empty()),
+                "{path} needs a bundled icon"
+            );
+        }
+    }
 
     #[test]
     fn asset_source_loads_local_and_component_assets() {
