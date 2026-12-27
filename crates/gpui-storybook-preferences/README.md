@@ -6,7 +6,7 @@ persistence modes, system detection, saved intent, effective presentation, and
 diagnostics. Applications configure preferences through `StorybookOptions`
 from the [`gpui-storybook` facade][facade].
 
-Requires Rust 1.100 or newer.
+Requires Rust 1.101 or newer.
 
 `WorkspacePreferences` stores favorites, history, pane dimensions, the active
 tab, named preview links and recent run summaries in the same serialized

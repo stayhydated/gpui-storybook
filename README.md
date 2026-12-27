@@ -9,7 +9,7 @@ GPUI Storybook gives application developers a searchable gallery
 for developing, inspecting, and exercising GPUI components outside
 the rest of their application.
 
-Requires Rust 1.100 or newer, GPUI Kit 1.0.0, and standalone GPUI 0.3.0.
+Requires Rust 1.101 or newer, GPUI Kit 1.0.0, and standalone GPUI 0.3.0.
 Live MCP sessions support Linux, macOS and Windows. The Fakeland launcher
 is Linux-only.
 

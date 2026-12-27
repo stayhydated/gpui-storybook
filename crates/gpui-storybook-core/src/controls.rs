@@ -61,6 +61,11 @@ pub trait ControlTarget: 'static {
 }
 
 /// Main-thread adapter from a typed GPUI entity to [`ControlTarget`].
+///
+/// Both reset operations check captured defaults against their control specs.
+/// Resetting all controls checks every default before calling the first setter.
+/// A custom setter or field conversion can still reject a value after earlier
+/// setters have run.
 pub struct EntityControlTarget<S: StoryControls> {
     entity: Entity<S>,
     specs: Vec<ControlSpec>,
@@ -92,6 +97,23 @@ fn control_spec<'a>(specs: &'a [ControlSpec], key: &str) -> Result<&'a ControlSp
         .ok_or_else(|| ControlError::UnknownControl {
             key: key.to_owned(),
         })
+}
+
+fn reset_value(spec: &ControlSpec) -> ControlValue {
+    // A captured f32 endpoint can widen just outside its declared f64 bound.
+    // Restore that exact bound before validation, without relaxing ordinary edits.
+    if let ControlValue::Float(value) = spec.default
+        && value.is_finite()
+        && let Some(bound) = spec
+            .bounds
+            .min
+            .filter(|&min| value < min)
+            .or_else(|| spec.bounds.max.filter(|&max| value > max))
+        && f64::from(bound as f32) == value
+    {
+        return ControlValue::Float(bound);
+    }
+    spec.default.clone()
 }
 
 /// Checks every key and value against the advertised controls before a batch edit.
@@ -142,26 +164,19 @@ impl<S: StoryControls> ControlTarget for EntityControlTarget<S> {
 
     fn reset(&self, key: &str, cx: &mut App) -> Result<(), ControlError> {
         let spec = control_spec(&self.specs, key)?;
-        // A captured f32 endpoint can widen just outside its declared f64 bound.
-        // Restore that exact bound before validation, without relaxing ordinary edits.
-        if let ControlValue::Float(value) = spec.default
-            && value.is_finite()
-            && let Some(bound) = spec
-                .bounds
-                .min
-                .filter(|&min| value < min)
-                .or_else(|| spec.bounds.max.filter(|&max| value > max))
-            && f64::from(bound as f32) == value
-        {
-            return self.set(key, ControlValue::Float(bound), cx);
-        }
-        self.set(key, spec.default.clone(), cx)
+        self.set(key, reset_value(spec), cx)
     }
 
     fn reset_all(&self, cx: &mut App) -> Result<(), ControlError> {
+        let mut defaults = Vec::with_capacity(self.specs.len());
+        for spec in &self.specs {
+            let value = reset_value(spec);
+            validate_control_value(spec, &value)?;
+            defaults.push((spec.key.as_str(), value));
+        }
         self.entity.update(cx, |story, cx| {
-            for spec in &self.specs {
-                story.set_control_value(&spec.key, spec.default.clone())?;
+            for (key, value) in defaults {
+                story.set_control_value(key, value)?;
             }
             cx.notify();
             Ok(())
@@ -473,7 +488,7 @@ mod tests {
     }
 
     #[gpui_kit::test]
-    fn individual_reset_restores_a_widened_f32_endpoint(cx: &mut App) {
+    fn resets_restore_widened_f32_endpoints_only_within_bounds(cx: &mut App) {
         struct Padding(f32);
 
         impl StoryControls for Padding {
@@ -507,6 +522,9 @@ mod tests {
                 .reset("padding", cx)
                 .expect("restore the f32 endpoint");
             assert_eq!(story.read(cx).0, endpoint);
+            target.set("padding", ControlValue::Float(0.5), cx).unwrap();
+            target.reset_all(cx).expect("restore the f32 endpoint");
+            assert_eq!(story.read(cx).0, endpoint);
         }
 
         let story = cx.new(|_| Padding(0.9));
@@ -516,7 +534,31 @@ mod tests {
             target.reset("padding", cx),
             Err(ControlError::RangeViolation { .. })
         ));
+        assert!(matches!(
+            target.reset_all(cx),
+            Err(ControlError::RangeViolation { .. })
+        ));
         assert_eq!(story.read(cx).0, 0.5);
+    }
+
+    #[gpui_kit::test]
+    fn reset_all_checks_every_default_before_changing_any_control(cx: &mut App) {
+        let story = cx.new(|_| ControlledStory {
+            enabled: false,
+            padding: 64.0,
+        });
+        let target = EntityControlTarget::new(story.clone(), cx);
+        target
+            .set("enabled", ControlValue::Boolean(true), cx)
+            .unwrap();
+        target.set("padding", ControlValue::Float(8.0), cx).unwrap();
+
+        assert!(matches!(
+            target.reset_all(cx),
+            Err(ControlError::RangeViolation { key, .. }) if key == "padding"
+        ));
+        assert!(story.read(cx).enabled);
+        assert_eq!(story.read(cx).padding, 8.0);
     }
 
     #[gpui_kit::test]

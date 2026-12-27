@@ -11,7 +11,7 @@ use gpui_kit::component::theme::Theme;
 const UI_FONT_FAMILY: &str = "Noto Sans SC Thin";
 #[cfg(any(test, target_family = "wasm"))]
 const MONO_FONT_FAMILY: &str = "JetBrains Mono";
-#[cfg(any(test, target_family = "wasm"))]
+#[cfg(test)]
 const SYSTEM_UI_FONT_FAMILY: &str = "IBM Plex Sans";
 
 #[cfg(any(test, target_family = "wasm"))]

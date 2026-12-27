@@ -4,7 +4,10 @@ Start with `crates/gpui-storybook` for application-facing changes and
 `just --list` for workspace commands. The executable examples show the two
 registration styles: `examples/story` uses `#[story]` with `Story`, while
 `examples/component` uses `#[derive(ComponentStory)]`. Use the pinned toolchain
-in `rust-toolchain.toml` for local validation.
+in `rust-toolchain.toml` for local validation. The standalone duplicate-key
+fixture tests the current facade and follows the workspace Rust minimum.
+Only the WebAssembly gallery demo uses nightly, selected by
+`cargo xtask build gpui-demo`.
 
 ## Where changes belong
 

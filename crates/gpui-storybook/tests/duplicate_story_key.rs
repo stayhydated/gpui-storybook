@@ -21,10 +21,7 @@ fn duplicate_story_keys_fail_to_build() {
         .env_remove("CARGO_LLVM_COV_BUILD_DIR")
         .env_remove("CARGO_LLVM_COV_SHOW_ENV")
         .env_remove("CARGO_LLVM_COV_TARGET_DIR")
-        .env(
-            "CARGO_TARGET_DIR",
-            target_dir,
-        )
+        .env("CARGO_TARGET_DIR", target_dir)
         .env_remove("LLVM_PROFILE_FILE")
         .env_remove("RUSTDOCFLAGS")
         .env_remove("RUSTFLAGS")

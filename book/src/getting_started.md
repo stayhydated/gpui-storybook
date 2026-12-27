@@ -13,7 +13,7 @@ You need:
 - embedded Fluent resources and a typed language enum;
 - compatible versions of GPUI Kit and the Fluent integration crates.
 
-Use Storybook 0.12 with Rust 1.100, GPUI Kit 1.0, gpui-es-fluent 0.8,
+Use Storybook 0.12 with Rust 1.101 or newer, GPUI Kit 1.0, gpui-es-fluent 0.8,
 iso-types 0.3, and the es-fluent 0.23 family.
 The optional driver uses the same published Kit release. Use standalone
 GPUI 0.3.0 consistently for dependencies that exchange GPUI types.

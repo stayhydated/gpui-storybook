@@ -2,7 +2,8 @@
 
 ## Startup sequence
 
-Use the workspace's registry `gpui-kit` 1.0.0 throughout the application.
+Use Rust 1.101 or newer and the workspace's registry `gpui-kit` 1.0.0
+throughout the application.
 It includes the optional driver and uses standalone GPUI 0.3.0.
 
 Use the facade's startup order:
