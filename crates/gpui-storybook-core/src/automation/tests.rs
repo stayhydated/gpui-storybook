@@ -1,6 +1,6 @@
-use super::capture::expanded_window_size;
 #[cfg(feature = "capture")]
 use super::capture::image_crop_rect;
+use super::capture::{WindowSizing, expanded_window_size};
 use super::*;
 use gpui_kit::{Bounds, point};
 
@@ -436,6 +436,7 @@ fn capture_target_size_only_expands_a_clipped_story_region() {
                 point(px(200.), px(100.)),
                 gpui_kit::size(px(400.), px(300.))
             ),
+            WindowSizing::Desktop,
         ),
         None
     );
@@ -450,6 +451,7 @@ fn capture_target_size_only_expands_a_clipped_story_region() {
                 point(px(300.), px(150.)),
                 gpui_kit::size(px(500.), px(450.))
             ),
+            WindowSizing::Desktop,
         ),
         Some(gpui_kit::size(px(900.), px(650.)))
     );
@@ -466,8 +468,26 @@ fn capture_target_size_only_expands_a_clipped_story_region() {
                 point(px(200.), px(100.)),
                 gpui_kit::size(px(300.), px(300.))
             ),
+            WindowSizing::Desktop,
         ),
         Some(gpui_kit::size(px(1000.), px(700.)))
+    );
+}
+
+#[test]
+fn mobile_scenario_keeps_the_browser_viewport() {
+    let window = gpui_kit::size(px(1311.), px(779.));
+    let origin = point(px(320.), px(94.));
+    let mobile = Bounds::new(origin, gpui_kit::size(px(390.), px(844.)));
+    let pane = Bounds::new(origin, gpui_kit::size(px(991.), px(229.)));
+
+    assert_eq!(
+        expanded_window_size(window, mobile, pane, WindowSizing::Browser),
+        None
+    );
+    assert_eq!(
+        expanded_window_size(window, mobile, pane, WindowSizing::Desktop),
+        Some(gpui_kit::size(px(1311.), px(1394.)))
     );
 }
 

@@ -9,6 +9,29 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Focusable, Modifiers, TestAppContext, VisualTestContext, point};
 use tokio::sync::oneshot;
 
+// Wake synchronously, as a client on another executor can submit its next
+// mutation before the gallery returns from sending a response.
+fn check_lease_on_reply<T>(
+    automation: &SharedStorybookAutomation,
+    receiver: &mut oneshot::Receiver<T>,
+) {
+    use std::sync::Arc;
+    use std::task::{Wake, Waker};
+
+    struct NextCommand(SharedStorybookAutomation);
+    impl Wake for NextCommand {
+        fn wake(self: Arc<Self>) {
+            self.0
+                .begin_operation()
+                .expect("the completed command must release its lease before waking the client");
+        }
+    }
+
+    let waker = Waker::from(Arc::new(NextCommand(automation.clone())));
+    let mut cx = std::task::Context::from_waker(&waker);
+    assert!(std::pin::Pin::new(receiver).poll(&mut cx).is_pending());
+}
+
 struct ControlledStory {
     focus_handle: gpui_kit::FocusHandle,
     enabled: bool,
@@ -358,6 +381,7 @@ async fn gallery_selects_by_title_key_and_automation_command(cx: &mut TestAppCon
             ));
 
             let (response, mut result) = oneshot::channel();
+            check_lease_on_reply(&automation, &mut result);
             gallery.handle_automation_command(
                 StorybookAutomationCommand::CaptureCurrentStory {
                     request_id: 7,
@@ -509,6 +533,7 @@ fn capture_dimensions_override_preview_and_keep_chrome_outside_the_story(app: &m
             Err(StorybookAutomationError::AutomationBusy)
         ));
     }
+    check_lease_on_reply(&automation, &mut result);
     cx.update(|window, cx| {
         window.render_frame(cx);
         window.simulate_next_frame(cx);
@@ -871,6 +896,7 @@ async fn automation_controls_read_set_and_reset_the_live_entity(cx: &mut TestApp
             assert_eq!(snapshot.controls[0].value, ControlValue::Boolean(false));
 
             let (response, mut result) = oneshot::channel();
+            check_lease_on_reply(&automation, &mut result);
             gallery.handle_automation_command(
                 StorybookAutomationCommand::SetControl {
                     key: "enabled".to_owned(),
@@ -890,6 +916,7 @@ async fn automation_controls_read_set_and_reset_the_live_entity(cx: &mut TestApp
             assert_eq!(snapshot.controls[0].value, ControlValue::Boolean(true));
 
             let (response, mut result) = oneshot::channel();
+            check_lease_on_reply(&automation, &mut result);
             gallery.handle_automation_command(
                 StorybookAutomationCommand::ResetControl {
                     key: None,

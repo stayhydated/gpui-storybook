@@ -203,12 +203,7 @@ impl Render for InteractionStory {
                 cx.notify();
             }))
             .child("Deterministic in-process interaction target")
-            .child(Input::new(&self.input).id("fixture-input"))
-            .child(
-                Select::new(&self.select)
-                    .id("fixture-select")
-                    .placeholder("Choose a fixture value"),
-            )
+            // Keep the semantic click point inside short, docked previews.
             .child(
                 div()
                     .id("pointer-target")
@@ -216,7 +211,7 @@ impl Render for InteractionStory {
                     .role(gpui_kit::Role::Button)
                     .aria_label("Pointer target")
                     .w_full()
-                    .h(px(96.0))
+                    .h(px(72.0))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -253,6 +248,12 @@ impl Render for InteractionStory {
                     .child("Pointer target")
                     .storybook_target(),
             )
+            .child(Input::new(&self.input).id("fixture-input"))
+            .child(
+                Select::new(&self.select)
+                    .id("fixture-select")
+                    .placeholder("Choose a fixture value"),
+            )
             .child(
                 h_flex()
                     .id("fixture-state")
@@ -275,5 +276,34 @@ impl Render for InteractionStory {
                 f32::from(viewport.width),
                 f32::from(viewport.height)
             ))
+    }
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use super::*;
+    use gpui_kit::{TestAppContext, base::Root, size, test::TestWindowExt as _};
+    use gpui_storybook::{Story as _, StoryContainer};
+
+    #[gpui_kit::test]
+    fn semantic_click_reaches_the_fixture_in_a_short_preview(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let mut fixture = None;
+        let handle = cx.open_window(size(px(909.), px(178.)), |window, cx| {
+            let story = InteractionStory::new_view(window, cx);
+            fixture = Some(story.clone());
+            let pane = cx
+                .new(|cx| StoryContainer::new(window, cx).story(story.into(), "InteractionStory"));
+            Root::new(pane, window, cx)
+        });
+        let fixture = fixture.expect("interaction story should be mounted");
+        cx.update_window(handle.into(), |_, window, cx| {
+            window.render_frame(cx);
+            let center = window.find("pointer-target").bounds().center();
+            assert!(center.y < window.viewport_size().height);
+            window.click("pointer-target", cx);
+            assert_eq!(fixture.read(cx).clicks, 1);
+        })
+        .expect("the short preview should stay open");
     }
 }

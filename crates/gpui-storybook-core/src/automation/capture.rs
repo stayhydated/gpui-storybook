@@ -91,7 +91,7 @@ impl PendingStoryCapture {
     fn fail(self, error: StorybookAutomationError, cx: &mut App) {
         let result = Err(error);
         let exit_code = capture_exit_code(&result);
-        let _ = self.response.send(result);
+        self.operation.respond(self.response, result);
         if self.quit_after_capture {
             exit_after_capture(exit_code, cx);
         }
@@ -130,11 +130,10 @@ impl PendingStoryCapture {
                         self.wait_for_frame(window);
                         return;
                     }
-                    let _operation = self.operation;
                     let result =
                         render_story_capture(self.request_id, self.request, self.story, window, cx);
                     let exit_code = capture_exit_code(&result);
-                    let _ = self.response.send(result);
+                    self.operation.respond(self.response, result);
                     if self.quit_after_capture {
                         exit_after_capture(exit_code, cx);
                     }
@@ -225,6 +224,14 @@ pub(crate) fn set_capture_target_size(
     });
 }
 
+/// Native windows can grow around a fixed-size story. A web gallery shares
+/// its host's viewport and scrolls the preview inside that viewport.
+#[derive(Clone, Copy)]
+pub(super) enum WindowSizing {
+    Desktop,
+    Browser,
+}
+
 pub(crate) fn ensure_capture_target_visible(
     route_id: &str,
     window: &mut Window,
@@ -248,6 +255,11 @@ pub(crate) fn ensure_capture_target_visible(
         window.viewport_size(),
         region.bounds,
         region.viewport_bounds,
+        if cfg!(target_family = "wasm") {
+            WindowSizing::Browser
+        } else {
+            WindowSizing::Desktop
+        },
     ) else {
         return Ok(false);
     };
@@ -259,7 +271,11 @@ pub(super) fn expanded_window_size(
     window_size: gpui_kit::Size<gpui_kit::Pixels>,
     story_region: gpui_kit::Bounds<gpui_kit::Pixels>,
     viewport: gpui_kit::Bounds<gpui_kit::Pixels>,
+    sizing: WindowSizing,
 ) -> Option<gpui_kit::Size<gpui_kit::Pixels>> {
+    if matches!(sizing, WindowSizing::Browser) {
+        return None;
+    }
     let width = window_size.width + (story_region.size.width - viewport.size.width).max(px(0.));
     let height = window_size.height + (story_region.size.height - viewport.size.height).max(px(0.));
     if width == window_size.width && height == window_size.height {
@@ -404,7 +420,7 @@ pub(crate) fn capture_exit_code(
     }
 }
 
-/// Gallery policy for desktop resizing and image rendering.
+/// Gallery policy for host-aware resizing and image rendering.
 pub(crate) struct DesktopCaptureProvider;
 impl gpui_storybook_automation_gpui::interaction::InteractionCaptureProvider
     for DesktopCaptureProvider
