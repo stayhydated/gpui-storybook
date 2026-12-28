@@ -179,6 +179,38 @@ fn run_scenario_resolves_descriptor_before_requiring_live_host() {
     });
 }
 
+#[cfg(not(feature = "capture"))]
+#[tokio::test]
+async fn unsupported_final_capture_is_rejected_before_dispatch() {
+    let scenario = StoryScenario::new("focus", "Focus")
+        .step(StoryScenarioStep::new(
+            "Next",
+            StoryInteractionStep::FocusNext {},
+        ))
+        .capture(Some(StoryInteractionCaptureRequest::default()));
+    let mut story = sample_story("Button", "Button");
+    story.scenarios.push(scenario.clone());
+    let host = StorybookAutomation::with_stories(vec![story]);
+    let unsupported = StorybookAutomationError::UnsupportedCapability {
+        capability: AutomationCapability::InteractionCapture,
+    };
+
+    assert_eq!(
+        host.run_steps(scenario.interaction_request("Button"))
+            .await
+            .unwrap_err(),
+        unsupported,
+    );
+    assert_eq!(
+        host.run_scenario(None, "focus").await.unwrap_err(),
+        unsupported
+    );
+    assert_eq!(
+        host.replay_through("Button", "focus", 1).await.unwrap_err(),
+        unsupported
+    );
+}
+
 #[test]
 fn suite_rejects_duplicate_scenario_keys_only_within_selected_stories() {
     let scenario = StoryScenario::new("focus", "Focus").step(StoryScenarioStep::new(

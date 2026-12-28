@@ -1101,7 +1101,7 @@ async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut TestAppContext) 
         })
         .await
         .expect("gallery window should open");
-    let backend: SharedAutomationBackend = automation;
+    let backend: SharedAutomationBackend = automation.clone();
     backend.wait_until_ready().await.unwrap();
     assert_eq!(
         backend.stories().await.unwrap()[0].key,
@@ -1112,6 +1112,33 @@ async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut TestAppContext) 
         .await
         .unwrap();
     assert_eq!(current.story.unwrap().key, "crate-ControlledStory");
+    // The concrete controller must reject invalid requests before applying
+    // controls, just like the trait object used by MCP.
+    let invalid = StoryScreenshotRequest {
+        width: Some(800),
+        controls: BTreeMap::from([("enabled".into(), ControlValue::Boolean(true))]),
+        ..Default::default()
+    };
+    let expected_error = backend
+        .capture_current_story(invalid.clone())
+        .await
+        .unwrap_err();
+    #[cfg(feature = "capture")]
+    assert!(matches!(
+        expected_error,
+        StorybookAutomationError::InvalidCaptureRequest { .. }
+    ));
+    #[cfg(not(feature = "capture"))]
+    assert!(matches!(
+        expected_error,
+        StorybookAutomationError::UnsupportedCapability {
+            capability: crate::automation::AutomationCapability::StoryCapture,
+        }
+    ));
+    assert_eq!(
+        automation.capture_current_story(invalid).await.unwrap_err(),
+        expected_error,
+    );
     assert_eq!(
         backend.read_controls().await.unwrap().controls[0].value,
         ControlValue::Boolean(false)

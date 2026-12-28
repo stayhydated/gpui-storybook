@@ -47,3 +47,38 @@ fn raw_calls_preserve_explicit_nulls_and_typed_calls_omit_absent_options() {
         json!({"query":"Button"})
     );
 }
+
+#[test]
+fn test_command_requires_a_nonempty_successful_suite_and_prints_the_report() {
+    let case = json!({
+        "story_key": "Button", "scenario_key": "focus", "duration_ms": 1,
+        "steps_dispatched": 1, "error": null
+    });
+    let mut failed = case.clone();
+    failed["error"] = json!("postcondition failed");
+    for (suite, success) in [
+        (json!({"passed": 1, "failed": 0, "results": [case]}), true),
+        (
+            json!({"passed": 0, "failed": 1, "results": [failed]}),
+            false,
+        ),
+        (json!({"passed": 0, "failed": 0, "results": []}), false),
+        // Inconsistent counters must not mask a failed or missing case.
+        (
+            json!({"passed": 1, "failed": 0, "results": [failed]}),
+            false,
+        ),
+        (json!({"passed": 2, "failed": 0, "results": [case]}), false),
+        (json!({"passed": 1, "failed": 0, "results": [null]}), false),
+        (json!({"passed": 1, "failed": 0}), false),
+    ] {
+        let output = cli()
+            .env("STORYBOOK_FIXTURE_RESULT", suite.to_string())
+            .arg("test")
+            .output()
+            .expect("launch CLI");
+        let report: Value = serde_json::from_slice(&output.stdout).expect("CLI report");
+        assert_eq!(report, suite);
+        assert_eq!(output.status.success(), success, "{suite}");
+    }
+}

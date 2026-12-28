@@ -7,6 +7,7 @@ impl Gallery {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<StorySnapshot, StorybookAutomationError> {
+        let target_size = validate_capture_target_size(request)?;
         self.sync_story_activation(window, cx);
         self.workbench_state
             .update(cx, |state, cx| state.apply_controls(&request.controls, cx))?;
@@ -19,7 +20,6 @@ impl Gallery {
                 message: "no current story is selected for capture".to_string(),
             })?;
 
-        let target_size = validate_capture_target_size(request)?;
         let story_entity = self
             .workbench_state
             .read(cx)

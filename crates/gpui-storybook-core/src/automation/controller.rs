@@ -411,6 +411,8 @@ impl StorybookAutomation {
             })?
     }
 
+    /// Capture the current route after checking host capabilities and dimensions.
+    /// Invalid dimensions or missing capture support leave controls unchanged.
     pub async fn capture_current_story(
         &self,
         request: StoryScreenshotRequest,
@@ -424,14 +426,10 @@ impl StorybookAutomation {
         request: StoryScreenshotRequest,
         frame: frame_capture::CaptureFrame,
     ) -> Result<StoryCaptureSnapshot, StorybookAutomationError> {
-        if !self.live_host_attached.load(Ordering::SeqCst) {
-            return Err(StorybookAutomationError::NoLiveHost);
-        }
-
+        let (response, receiver) = self.live_command_channel()?;
+        self.capabilities().validate_capture(&request)?;
         let operation = self.begin_operation()?;
-
         let request_id = self.next_request_id.fetch_add(1, Ordering::SeqCst);
-        let (response, receiver) = oneshot::channel();
         self.command_tx
             .send(StorybookAutomationCommand::CaptureCurrentStory {
                 request_id,
@@ -442,12 +440,7 @@ impl StorybookAutomation {
             })
             .map_err(|_| StorybookAutomationError::NoLiveHost)?;
 
-        receiver
-            .await
-            .map_err(|error| StorybookAutomationError::HostDisconnected {
-                message: error.to_string(),
-                steps_dispatched: 0,
-            })?
+        receive_host_response(receiver).await
     }
 
     /// Reads controls from the concrete story entity displayed by the live host.
@@ -531,6 +524,8 @@ impl StorybookAutomation {
 
     /// Runs one validated interaction batch on the live GPUI window thread.
     ///
+    /// The host checks all required capabilities, including final capture,
+    /// before any input is dispatched.
     /// The batch owns the shared operation guard through every frame wait and
     /// optional capture. A `WaitForValue` step retains that guard while waiting
     /// for an exact freshly rendered value before subsequent input. After
@@ -549,7 +544,11 @@ impl StorybookAutomation {
         request: StoryInteractionRequest,
         fresh_story: bool,
     ) -> Result<StoryInteractionSnapshot, StorybookAutomationError> {
-        interaction::validate_interaction_request(&request)?;
+        let capabilities = self.capabilities();
+        if fresh_story {
+            capabilities.require(AutomationCapability::FreshScenarios)?;
+        }
+        capabilities.validate_interaction(&request)?;
         self.submit_steps(request, fresh_story, false, self.begin_operation()?)
             .await
     }
@@ -693,7 +692,6 @@ impl StorybookAutomation {
         &self,
         request: StoryInteractionRequest,
     ) -> Result<StoryInteractionSnapshot, StorybookAutomationError> {
-        self.capabilities().validate_interaction(&request)?;
         self.run_steps_with_options(request, true).await
     }
 
