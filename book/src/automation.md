@@ -654,6 +654,9 @@ named viewport.
 Only one Storybook automation mutation can be active at a time. Route opening,
 control setters and resets, live or startup capture, and interaction batches
 share the same operation guard and return `automation_busy` instead of queuing.
+A gallery command releases its guard before sending its reply, so a client
+can submit its next command as soon as it receives the result. A suite keeps
+its guard across its individual scenarios.
 Catalog, current-story, control, and action reads remain available during a
 batch and can observe intermediate rendered state. A successful capture result
 contains the request ID, actual path, rendered pixel dimensions, and story

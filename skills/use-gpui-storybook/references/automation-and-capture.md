@@ -181,6 +181,10 @@ finally story-relative pointer coordinates. Discover non-internal runtime
 actions and their JSON argument schemas with `storybook_list_actions` after
 every launch.
 
+In web galleries the host page sets the window size. Exercise fixed-size
+scenarios with the workbench docked below the preview and keep the center
+of semantic click targets visible in a short pane.
+
 Use `storybook_list_scenarios` to discover stable scenario keys on the current
 or requested story. `storybook_run_scenario` recreates that story from
 constructor defaults, rebinds controls and focus, and runs the declaration's
@@ -329,8 +333,9 @@ environment; keep platform-specific accepted output where rasterization differs.
 
 - Route missing: inspect active filters and discover the base key again.
 - No live host: await initialization and construct a standard view.
-- Automation busy: wait before submitting another capture or mutation; work is
-  not queued.
+- For sequential mutations, wait for the gallery’s reply before submitting
+  the next command. A suite holds the operation guard until all its scenarios
+  finish. Overlapping mutations return `automation_busy`.
 - Interaction tools missing: set the explicit capability before server
   construction and rediscover tools.
 - Invalid action: rediscover actions for this launch and use its JSON schema.

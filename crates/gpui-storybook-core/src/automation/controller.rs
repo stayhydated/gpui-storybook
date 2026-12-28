@@ -71,6 +71,16 @@ pub(crate) struct AutomationLease {
     pub(super) pending: Arc<AtomicBool>,
 }
 
+impl AutomationLease {
+    /// A receiver can immediately submit the next command on another thread.
+    /// Release this command's lease before the reply wakes that receiver.
+    /// A suite still holds its own lease across the individual steps.
+    pub(crate) fn respond<T>(self: Arc<Self>, response: oneshot::Sender<T>, result: T) {
+        drop(self);
+        let _ = response.send(result);
+    }
+}
+
 impl Drop for AutomationLease {
     fn drop(&mut self) {
         self.pending.store(false, Ordering::SeqCst);

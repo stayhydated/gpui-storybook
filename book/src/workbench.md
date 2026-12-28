@@ -229,6 +229,11 @@ can invalidate pointer coordinates and stop a debug session. The replay icon
 beside a step starts a new fixture and repeats the prefix through that step.
 Partial replays omit final assertions and capture.
 
+In a browser, a fixed-size scenario keeps the gallery inside its host page.
+Scroll the preview to inspect parts of the story that extend beyond the pane.
+For a semantic click, keep the center of the target visible when the
+workbench is docked below the story.
+
 ### Record manual inputs
 
 Open Scenarios, choose **Record inputs**, exercise the story, and choose

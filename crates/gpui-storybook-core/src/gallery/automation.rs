@@ -81,7 +81,7 @@ impl Gallery {
             StorybookAutomationCommand::OpenStory {
                 key,
                 response,
-                _operation,
+                _operation: operation,
             } => {
                 let result = self.set_active_story_by_key(&key, cx);
                 if result.is_ok() {
@@ -118,14 +118,12 @@ impl Gallery {
                                     }
                                     Err(StorybookAutomationError::StoryNotFound { key })
                                 };
-                            drop(_operation);
-                            let _ = response.send(result);
+                            operation.respond(response, result);
                         });
                     });
                     return;
                 }
-                drop(_operation);
-                let _ = response.send(result);
+                operation.respond(response, result);
             },
             StorybookAutomationCommand::CaptureCurrentStory {
                 request_id,
@@ -143,7 +141,7 @@ impl Gallery {
                     },
                     Err(error) => {
                         eprintln!("gpui-storybook capture session failed: {error}");
-                        let _ = response.send(Err(error));
+                        operation.respond(response, Err(error));
                         if quit_after_capture {
                             std::process::exit(1);
                         }
@@ -158,20 +156,24 @@ impl Gallery {
                 key,
                 value,
                 response,
-                ..
+                _operation: operation,
             } => {
                 let result = self
                     .workbench_state
                     .update(cx, |state, cx| state.set_control(&key, value, cx));
                 cx.notify();
-                let _ = response.send(result);
+                operation.respond(response, result);
             },
-            StorybookAutomationCommand::ResetControl { key, response, .. } => {
+            StorybookAutomationCommand::ResetControl {
+                key,
+                response,
+                _operation: operation,
+            } => {
                 let result = self
                     .workbench_state
                     .update(cx, |state, cx| state.reset_control(key.as_deref(), cx));
                 cx.notify();
-                let _ = response.send(result);
+                operation.respond(response, result);
             },
             StorybookAutomationCommand::ListActions { response } => {
                 let _ = response.send(Ok(crate::automation::interaction::list_registered_actions(
@@ -362,8 +364,7 @@ impl Gallery {
                                     );
                                 }
                             });
-                            drop(retain);
-                            let _ = response.send(result);
+                            retain.respond(response, result);
                         })
                         .detach();
                         after_gallery_draw(window, move |window| {
@@ -416,7 +417,7 @@ impl Gallery {
                         });
                     },
                     Err(error) => {
-                        let _ = response.send(Err(error));
+                        operation.respond(response, Err(error));
                     },
                 }
             },
