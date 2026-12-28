@@ -25,8 +25,17 @@ story image. `record KEY SCENARIO FILE.mp4` requires video support and ffmpeg.
 and Rust expression when you press Enter in the terminal. `replay KEY FILE.json`
 runs those inputs. `call TOOL JSON` accepts one raw tool request.
 
+Use `test [KEY...]` in CI. It exits unsuccessfully for an empty suite, a
+failed scenario, or an inconsistent report. Each result must identify a
+unique story and scenario pair, include unsigned `duration_ms` and
+`steps_dispatched`, and set `error` to `null` for success. When you specify
+root keys, every returned story must be in that selection.
+
+The raw `call run_suite` command fails on tool errors or a positive integer
+`failed` count. It skips the suite, selection, and individual result checks.
+
 `compare EXPECTED ACTUAL --diff NEW.png` exits unsuccessfully on differences
 outside `--tolerance` and `--max-pixels`. `review` requires an empty output
 directory. Missing and different images are reported; `--strict` makes them
 fail the command. `inspect --strict` fails on reported findings or missing Kit
-observation. Empty suites and failed scenarios always fail the command.
+observation.

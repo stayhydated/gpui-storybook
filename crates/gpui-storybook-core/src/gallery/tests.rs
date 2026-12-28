@@ -1135,6 +1135,16 @@ async fn navigates_and_mutates_the_gallery_owned_story(cx: &mut TestAppContext) 
             capability: crate::automation::AutomationCapability::StoryCapture,
         }
     ));
+    // Direct gallery preparation bypasses the controller's validation.
+    let prepared = window
+        .update(cx, |gallery, window, cx| {
+            gallery.prepare_capture_current_story(&invalid, window, cx)
+        })
+        .unwrap();
+    assert!(matches!(
+        prepared,
+        Err(StorybookAutomationError::InvalidCaptureRequest { .. })
+    ));
     assert_eq!(
         automation.capture_current_story(invalid).await.unwrap_err(),
         expected_error,

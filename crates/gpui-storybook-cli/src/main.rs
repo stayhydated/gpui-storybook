@@ -5,6 +5,7 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use clap::{Parser, Subcommand};
 use serde_json::{Map, Value, json};
 use std::{
+    collections::HashSet,
     fs,
     io::{BufRead as _, BufReader, Write as _},
     path::{Path, PathBuf},
@@ -381,24 +382,49 @@ impl Session {
     }
 }
 
+fn check_suite_report(report: &Value, keys: &[String]) -> Result<()> {
+    let results = report["results"]
+        .as_array()
+        .context("Missing suite results")?;
+    ensure!(!results.is_empty(), "No scenarios ran");
+    ensure!(
+        report["failed"] == 0 && report["passed"] == results.len(),
+        "Scenario suite failed or counts are inconsistent. See the test report"
+    );
+
+    let selected: HashSet<_> = keys.iter().map(String::as_str).collect();
+    let mut seen = HashSet::new();
+    for case in results {
+        let story = case["story_key"]
+            .as_str()
+            .context("Missing or invalid story_key")?;
+        let scenario = case["scenario_key"]
+            .as_str()
+            .context("Missing or invalid scenario_key")?;
+        ensure!(
+            selected.is_empty() || selected.contains(story),
+            "Suite returned unselected story {story}"
+        );
+        ensure!(
+            seen.insert((story, scenario)),
+            "Duplicate result for {story}/{scenario}"
+        );
+        ensure!(
+            case["duration_ms"].is_u64() && case["steps_dispatched"].is_u64(),
+            "Expected unsigned duration_ms and steps_dispatched for {story}/{scenario}"
+        );
+        ensure!(
+            case.get("error") == Some(&Value::Null),
+            "Expected an explicit null error for {story}/{scenario}"
+        );
+    }
+    Ok(())
+}
+
 impl Operation {
     fn check_report(&self, report: &Value) -> Result<()> {
-        if matches!(self, Self::Test { .. }) {
-            let results = report["results"]
-                .as_array()
-                .context("Missing suite results")?;
-            ensure!(!results.is_empty(), "No scenarios ran");
-            ensure!(
-                report["failed"] == 0
-                    && report["passed"] == results.len()
-                    && results.iter().all(|case| {
-                        case["story_key"].is_string()
-                            && case["scenario_key"].is_string()
-                            && case["error"].is_null()
-                    }),
-                "Scenario suite failed. See the test report"
-            );
-            return Ok(());
+        if let Self::Test { keys } = self {
+            return check_suite_report(report, keys);
         }
 
         let strict = matches!(
