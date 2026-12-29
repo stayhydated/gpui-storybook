@@ -5,6 +5,7 @@ use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 use clap::{Parser, Subcommand};
 use serde_json::{Map, Value, json};
 use std::{
+    collections::HashSet,
     fs,
     io::{BufRead as _, BufReader, Write as _},
     path::{Path, PathBuf},
@@ -381,42 +382,159 @@ impl Session {
     }
 }
 
+fn check_suite_report(report: &Value, keys: &[String]) -> Result<()> {
+    let results = report["results"]
+        .as_array()
+        .context("Missing suite results")?;
+    ensure!(!results.is_empty(), "No scenarios ran");
+    ensure!(
+        report["failed"] == 0 && report["passed"] == results.len(),
+        "Scenario suite failed or counts are inconsistent. See the test report"
+    );
+
+    let selected: HashSet<_> = keys.iter().map(String::as_str).collect();
+    let mut seen = HashSet::new();
+    for case in results {
+        let story = case["story_key"]
+            .as_str()
+            .context("Missing or invalid story_key")?;
+        let scenario = case["scenario_key"]
+            .as_str()
+            .context("Missing or invalid scenario_key")?;
+        ensure!(
+            selected.is_empty() || selected.contains(story),
+            "Suite returned unselected story {story}"
+        );
+        ensure!(
+            seen.insert((story, scenario)),
+            "Duplicate result for {story}/{scenario}"
+        );
+        ensure!(
+            case["duration_ms"].is_u64() && case["steps_dispatched"].is_u64(),
+            "Expected unsigned duration_ms and steps_dispatched for {story}/{scenario}"
+        );
+        ensure!(
+            case.get("error") == Some(&Value::Null),
+            "Expected an explicit null error for {story}/{scenario}"
+        );
+    }
+    Ok(())
+}
+
+impl Operation {
+    fn check_report(&self, report: &Value) -> Result<()> {
+        if let Self::Test { keys } = self {
+            return check_suite_report(report, keys);
+        }
+
+        let strict = matches!(
+            self,
+            Self::Review { strict: true, .. }
+                | Self::Compare { .. }
+                | Self::Inspect { strict: true, .. }
+        );
+        ensure!(
+            report["failed"].as_u64().unwrap_or(0) == 0 && (!strict || report["passed"] == true),
+            "Check failed. See the report"
+        );
+        Ok(())
+    }
+}
+
 fn main() -> Result<()> {
     let options = Options::parse();
     let mut session = Session::open(&options)?;
-    let strict = matches!(
-        options.command,
-        Operation::Review { strict: true, .. }
-            | Operation::Compare { .. }
-            | Operation::Inspect { strict: true, .. }
-    );
-    let result=match options.command {
-        Operation::List=>session.call("list_stories",json!({})),
-        Operation::Docs{query,tag}=>session.call("read_docs",json!({"query":query,"tag":tag})),
-        Operation::Affected{files}=>session.call("affected",json!({"changed_files":files})),
-        Operation::Test{keys}=>session.call("run_suite",if keys.is_empty(){json!({})}else{json!({"story_keys":keys})}),
-        Operation::Run{story,scenario}=>session.call("run_scenario",json!({"story_key":story,"scenario_key":scenario})),
-        Operation::Inspect{story,keyboard,strict}=>session.inspect(&story,keyboard,strict),
-        Operation::RecordInputs{story,output,name}=>session.record_inputs(&story,&output,&name),
-        Operation::Capture{story,path,width,height}=>session.capture(&story,&path,width,height),
-        Operation::Record{story,scenario,path,frames,fps}=>session.call("record_scenario",json!({"story_key":story,"scenario_key":scenario,"output_path":path,"frames":frames,"fps":fps})),
-        Operation::Compare{expected,actual,diff,tolerance,max_pixels}=>session.call("compare",json!({"actual_path":actual,"expected_path":expected,"diff_path":diff,"tolerance":tolerance,"max_different_pixels":max_pixels})),
-        Operation::Review{directory,baselines,tolerance,max_pixels,..}=>session.review(&directory,baselines.as_deref(),tolerance,max_pixels),
-        Operation::Call{tool,arguments}=>session.call_raw(&tool,serde_json::from_str(&arguments)?),
-        Operation::Replay{story,file}=>{
-            let descriptor:Value=serde_json::from_slice(&fs::read(file)?)?;
-            let steps=descriptor["steps"].as_array().context("missing scenario steps")?.iter().map(|step|&step["step"]).collect::<Vec<_>>();
-            session.call("run_steps",json!({"story_key":story,"steps":steps,"controls":descriptor["controls"],"presentation":descriptor["presentation"],"postconditions":descriptor["postconditions"]}))
-        }
+    let result = match &options.command {
+        Operation::List => session.call("list_stories", json!({})),
+        Operation::Docs { query, tag } => {
+            session.call("read_docs", json!({"query": query, "tag": tag}))
+        },
+        Operation::Affected { files } => session.call("affected", json!({"changed_files": files})),
+        Operation::Test { keys } => {
+            let args = if keys.is_empty() {
+                json!({})
+            } else {
+                json!({"story_keys": keys})
+            };
+            session.call("run_suite", args)
+        },
+        Operation::Run { story, scenario } => session.call(
+            "run_scenario",
+            json!({"story_key": story, "scenario_key": scenario}),
+        ),
+        Operation::Inspect {
+            story,
+            keyboard,
+            strict,
+        } => session.inspect(story, *keyboard, *strict),
+        Operation::RecordInputs {
+            story,
+            output,
+            name,
+        } => session.record_inputs(story, output, name),
+        Operation::Capture {
+            story,
+            path,
+            width,
+            height,
+        } => session.capture(story, path, *width, *height),
+        Operation::Record {
+            story,
+            scenario,
+            path,
+            frames,
+            fps,
+        } => session.call(
+            "record_scenario",
+            json!({
+                "story_key": story, "scenario_key": scenario, "output_path": path,
+                "frames": frames, "fps": fps,
+            }),
+        ),
+        Operation::Compare {
+            expected,
+            actual,
+            diff,
+            tolerance,
+            max_pixels,
+        } => session.call(
+            "compare",
+            json!({
+                "actual_path": actual, "expected_path": expected, "diff_path": diff,
+                "tolerance": tolerance, "max_different_pixels": max_pixels,
+            }),
+        ),
+        Operation::Review {
+            directory,
+            baselines,
+            tolerance,
+            max_pixels,
+            ..
+        } => session.review(directory, baselines.as_deref(), *tolerance, *max_pixels),
+        Operation::Call { tool, arguments } => {
+            session.call_raw(tool, serde_json::from_str(arguments)?)
+        },
+        Operation::Replay { story, file } => {
+            let descriptor: Value = serde_json::from_slice(&fs::read(file)?)?;
+            let steps = descriptor["steps"]
+                .as_array()
+                .context("missing scenario steps")?
+                .iter()
+                .map(|step| &step["step"])
+                .collect::<Vec<_>>();
+            session.call(
+                "run_steps",
+                json!({
+                    "story_key": story, "steps": steps, "controls": descriptor["controls"],
+                    "presentation": descriptor["presentation"], "postconditions": descriptor["postconditions"],
+                }),
+            )
+        },
     }?;
     let bytes = serde_json::to_vec_pretty(&result)?;
     if let Some(dir) = options.artifacts {
         fs::write(dir.join("report.json"), &bytes)?;
     }
     println!("{}", String::from_utf8(bytes)?);
-    ensure!(
-        result["failed"].as_u64().unwrap_or(0) == 0 && (!strict || result["passed"] == true),
-        "Review failed; see report"
-    );
-    Ok(())
+    options.command.check_report(&result)
 }

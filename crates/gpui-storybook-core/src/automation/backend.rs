@@ -128,30 +128,18 @@ impl AutomationBackend for StorybookAutomation {
         &self,
         request: StoryInteractionRequest,
     ) -> BackendFuture<'_, StoryInteractionSnapshot> {
-        Box::pin(async move {
-            self.capabilities().validate_interaction(&request)?;
-            StorybookAutomation::run_steps(self, request).await
-        })
+        Box::pin(StorybookAutomation::run_steps(self, request))
     }
     fn run_scenario(
         &self,
         story_key: Option<String>,
         scenario_key: String,
     ) -> BackendFuture<'_, StoryScenarioRunSnapshot> {
-        Box::pin(async move {
-            self.capabilities()
-                .require(AutomationCapability::FreshScenarios)?;
-            let story = match story_key.as_deref() {
-                Some(key) => StorybookAutomation::get_story(self, key)?,
-                None => StorybookAutomation::current_story(self)
-                    .story
-                    .ok_or(StorybookAutomationError::NoActiveStory)?,
-            };
-            let scenario = find_scenario(&story, &scenario_key)?;
-            self.capabilities()
-                .validate_interaction(&scenario.interaction_request(story.capture_route_id))?;
-            StorybookAutomation::run_scenario(self, story_key, scenario_key).await
-        })
+        Box::pin(StorybookAutomation::run_scenario(
+            self,
+            story_key,
+            scenario_key,
+        ))
     }
     fn record_scenario(
         &self,
@@ -195,9 +183,6 @@ impl AutomationBackend for StorybookAutomation {
         request: StoryScreenshotRequest,
         frame: std::num::NonZeroU32,
     ) -> BackendFuture<'_, StoryCaptureSnapshot> {
-        Box::pin(async move {
-            self.capabilities().validate_capture(&request)?;
-            self.capture_at_frame(request, frame.into()).await
-        })
+        Box::pin(self.capture_at_frame(request, frame.into()))
     }
 }
