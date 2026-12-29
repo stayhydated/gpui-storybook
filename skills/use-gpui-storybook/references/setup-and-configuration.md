@@ -26,6 +26,11 @@ the same host on macOS or Windows.
 
 ## Locale contract
 
+Use GPUI ES Fluent 0.9.1 with `es-fluent-manager-embedded` 0.24.1 and
+`es-fluent` 0.24.1. Check that your app and Storybook resolve one version of
+each. Different adapter versions define distinct types for the GPUI `I18n`
+global.
+
 Keep these pieces aligned:
 
 - call `es_fluent_build::track_i18n_assets()` from `build.rs`;
@@ -34,7 +39,7 @@ Keep these pieces aligned:
 - use `#[iso_locale(custom)]` with locale-tag messages for application-owned
   picker labels;
 - reference the private embedded-module static inside the locale adapter;
-- call `gpui_es_fluent::replace_with_language(cx, language)` from GPUI ES Fluent 0.8;
+- call `gpui_es_fluent::replace_with_language(cx, language)`;
 - pass the enum's fallback and adapter to `StorybookOptions::new`.
 
 The private static name is the Cargo package name in upper snake case followed
