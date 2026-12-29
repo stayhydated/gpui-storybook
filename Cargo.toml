@@ -25,38 +25,38 @@ license = "MIT OR Apache-2.0"
 publish = true
 repository = "https://github.com/stayhydated/gpui-storybook"
 rust-version = "1.101"
-version = "0.12.0"
+version = "0.13.0"
 
 [workspace.dependencies]
 anyhow = "1.0.105"
 base64 = "0.23.1"
 bon = "3.11.0"
 clap = "4.6.10"
-component-shape-mcp = "0.7.0"
+component-shape-mcp = "0.8.1"
 console_error_panic_hook = "0.1.7"
 darling = "0.24.1"
 derive_more = "2.1.1"
 dioxus = { default-features = false, version = "0.7.10" }
-es-fluent = "=0.23.0"
-es-fluent-build = "=0.23.0"
-es-fluent-manager-core = "=0.23.0"
-es-fluent-manager-embedded = "=0.23.0"
+es-fluent = "=0.24.1"
+es-fluent-build = "=0.24.1"
+es-fluent-manager-core = "=0.24.1"
+es-fluent-manager-embedded = "=0.24.1"
 fluent-langneg = "=0.14.2"
-frame-capture = { default-features = false, version = "0.4.0" }
-frame-capture-routes = { default-features = false, version = "0.4.0" }
-frame-capture-video = { default-features = false, version = "0.4.0" }
+frame-capture = { default-features = false, version = "0.5.0" }
+frame-capture-routes = { default-features = false, version = "0.5.0" }
+frame-capture-video = { default-features = false, version = "0.5.0" }
 gpui = "=0.3.0"
-gpui-es-fluent = "0.8.0"
+gpui-es-fluent = "0.9.1"
 gpui-kit = "=1.0.0"
-gpui-storybook = { path = "crates/gpui-storybook", version = "0.12.0" }
-gpui-storybook-automation = { path = "crates/gpui-storybook-automation", version = "0.12.0" }
-gpui-storybook-automation-gpui = { path = "crates/gpui-storybook-automation-gpui", version = "0.12.0" }
-gpui-storybook-core = { path = "crates/gpui-storybook-core", version = "0.12.0" }
-gpui-storybook-macros = { path = "crates/gpui-storybook-macros", version = "0.12.0" }
-gpui-storybook-mcp = { path = "crates/gpui-storybook-mcp", version = "0.12.0" }
-gpui-storybook-preferences = { path = "crates/gpui-storybook-preferences", version = "0.12.0" }
-gpui-storybook-test = { path = "crates/gpui-storybook-test", version = "0.12.0" }
-gpui-storybook-toml = { path = "crates/gpui-storybook-toml", version = "0.12.0" }
+gpui-storybook = { path = "crates/gpui-storybook", version = "0.13.0" }
+gpui-storybook-automation = { path = "crates/gpui-storybook-automation", version = "0.13.0" }
+gpui-storybook-automation-gpui = { path = "crates/gpui-storybook-automation-gpui", version = "0.13.0" }
+gpui-storybook-core = { path = "crates/gpui-storybook-core", version = "0.13.0" }
+gpui-storybook-macros = { path = "crates/gpui-storybook-macros", version = "0.13.0" }
+gpui-storybook-mcp = { path = "crates/gpui-storybook-mcp", version = "0.13.0" }
+gpui-storybook-preferences = { path = "crates/gpui-storybook-preferences", version = "0.13.0" }
+gpui-storybook-test = { path = "crates/gpui-storybook-test", version = "0.13.0" }
+gpui-storybook-toml = { path = "crates/gpui-storybook-toml", version = "0.13.0" }
 gpui_platform = { features = [
   "font-kit",
   "x11",
@@ -68,25 +68,25 @@ heck = "0.5.0"
 image = { default-features = false, features = [ "png" ], version = "0.25.10" }
 insta = "1.49.0"
 inventory = "0.3.29"
-iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.3.0" }
-koruma = "0.15.0"
+iso-types = { default-features = false, features = [ "fluent", "locales" ], version = "0.4.1" }
+koruma = "0.16.1"
 libc = "0.2.192"
-prettyplease = "0.3.1"
+prettyplease = "0.3.2"
 proc-macro2 = "1.0.113"
 proptest = "1.12.0"
 quote = "1.0.47"
 read-fonts = "0.47.0"
-rmcp = "3.17.0"
+rmcp = "3.17.1"
 rust-embed = "8.14.0"
 schemars = "1.2.3"
 serde = "1.0.230"
 serde_json = "1.0.157"
 sha2 = "0.11.3"
-stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "c6c3a95e8e377d498b86c7a19211dd9fa2512a9d" }
-stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "c6c3a95e8e377d498b86c7a19211dd9fa2512a9d" }
-stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "c6c3a95e8e377d498b86c7a19211dd9fa2512a9d" }
+stayhydated-dioxus = { git = "https://github.com/stayhydated/shared", rev = "46cebf655dca7e61e386fecf266c5abe4a356efb" }
+stayhydated-site = { git = "https://github.com/stayhydated/shared", rev = "46cebf655dca7e61e386fecf266c5abe4a356efb" }
+stayhydated-xtask = { git = "https://github.com/stayhydated/shared", rev = "46cebf655dca7e61e386fecf266c5abe4a356efb" }
 strum = "0.28.0"
-syn = "3.0.11"
+syn = "3.0.12"
 sys-locale = "=0.3.2"
 tempfile = "3.27.0"
 thiserror = "2.0.21"

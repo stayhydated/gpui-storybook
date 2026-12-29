@@ -41,7 +41,7 @@ of the live gallery and use the scenario's viewport and controls from startup.
 
 `run_storybook` uses an offscreen live gallery for Linux MCP stdio and
 startup PNGs, and native windows for macOS and Windows by default.
-Use GPUI ES Fluent 0.8 in the locale adapter to install consumer translations
+Use GPUI ES Fluent 0.9 in the locale adapter to install consumer translations
 independently of the Storybook shell.
 
 ## Features
